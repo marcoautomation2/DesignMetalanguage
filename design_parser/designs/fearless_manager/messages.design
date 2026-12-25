@@ -1,0 +1,643 @@
+//What fearlessManager does with the messages that the other programs send, one at a time.
+
+Modules: fearlessManager, os, child
+
+NonTerminals: Error, Answer, Event, Content, Claim, Claims, Opener, Openers, Icon, Icons
+
+Characters: nameNotRegistered, pathNotRegistered, nameNotCurrent, noInfoInFile, newMetadataIsNotValid, noProjectAtPath
+
+Characters: sameOrInsideOtherProject, folderTimeDoesNotChange, projectIsBusy, projectIsNotBusy, projectCanNotRun
+
+Characters: mountedProjectIsNotOfKindData, mountedProjectDoesNotCompile, packageHasNoInfoFile, infoFileIsNotValid, managerIsQuitting
+
+Characters: compileError, output, started, terminated, claim, opener
+
+Grammar:
+Error ::= nameNotRegistered | pathNotRegistered | nameNotCurrent | noInfoInFile | newMetadataIsNotValid | noProjectAtPath \
+  | sameOrInsideOtherProject | folderTimeDoesNotChange | projectIsBusy | projectIsNotBusy | projectCanNotRun \
+  | mountedProjectIsNotOfKindData | mountedProjectDoesNotCompile | packageHasNoInfoFile | infoFileIsNotValid | managerIsQuitting
+Claim ::= claim(TypeName,OSExtension,Path) //a main, an extension of the files that it opens, and the file with their icon
+Claims ::= {Claim1 ,.., Claimn}
+Opener ::= opener(Path,Message)
+Openers ::= {Opener1 ,.., Openern}
+Icon ::= (OSExtension ↦ Path)
+Icons ::= {Icon1 ,.., Iconn}
+Answer ::= done | Info | Content | Openers | Icons
+Event ::= started(Job) | compileError(Str) | output(Str) | terminated
+
+//The state
+
+Characters: .metadata, .names, .running, .isQuitting, $do, $tell, $tellChanged, $prints, $ends, .printed, .gotFile
+
+Todo: fearlessManager.metadata returns Metadata
+
+Todo: fearlessManager.names returns Names
+
+Todo: fearlessManager.running returns Running
+
+Todo: fearlessManager.isQuitting
+
+Todo: fearlessManager$do(Message) returns Answer
+
+Todo: fearlessManager$do(Message) throws Error
+
+Todo: fearlessManager$tell(Path,Event) //to every program that follows that path, and to no other program
+
+Todo: fearlessManager$tellChanged //to every program that sent the message "Changes"
+
+Todo: child(Path)$prints(Str) //the compilation or the run of that project prints one more part of its output
+
+Todo: child(Path)$ends
+
+Todo: child(Path).printed returns Str //all the output until now
+
+Todo: child(Path).gotFile(Path') //the main has this input file
+
+//The desk
+
+Characters: .nameOf, .readInfo, .savedInfo, .sameOrInside, .folderTimeChangesAt, .canRun, .compiles, .isCompiled, .hasCache
+
+Characters: .extensionOf, .claims, .infoFile, .packagesInfo, $reconcile, .infoBase, .conflictIcon
+
+Todo: os.nameOf(Path) returns ProjectName //the name of the file with extension .fearless in that folder
+
+Todo: os.readInfo(Path) returns Info
+
+Todo: os.savedInfo returns Info //the file projects.info, that only fearlessManager writes
+
+Todo: os.sameOrInside(Path,Path')
+
+Todo: os.folderTimeChangesAt(Path) //a new file in a folder inside that path changes the modification time of that folder
+
+Todo: os.canRun(Path,TypeName) //the project is compiled, and that type is one of its mains
+
+Todo: os.compiles(Path)
+
+Todo: os.isCompiled(Path)
+
+Todo: os.hasCache(Path) //the folder .fearless_out of the project
+
+Todo: os.extensionOf(Path) returns OSExtension
+
+Todo: os.claims(Path) returns Claims //of the info files of the project, when all of them are valid
+
+Todo: os.infoFile(Path,PackageName) returns Content
+
+Todo: os.packagesInfo(Path) returns Info
+
+Todo: os$reconcile //the desk opens each file with an extension of a claim with fearlessManager, and shows its icon
+
+Todo: fearlessManager.infoBase returns Content //the info file of the package "base"
+
+Todo: fearlessManager.conflictIcon returns Path
+
+Characters: isRegistered, isNamed, isRunning, uses, mountsName, isAt, isUnknown, means, turnsInto, isRefusedBecause, canNotJoin, getsName
+
+Terminology Path isRegistered(Kind,Mount):
+A fact fearlessManager.metadata returns Metadata
+A fact Metadata.get(Path) ≡ map(_Entry ("kind" ↦ msg(Kind)) ("mounts" ↦ Mount) _Entry)
+
+Terminology Path isRegistered:
+A fact Path isRegistered(_Kind,_Mount)
+
+Terminology Path isNamed ProjectName:
+A fact fearlessManager.names returns Names
+A fact (Path ↦ ProjectName) ∈ Names holds
+
+Terminology Path isRunning Job:
+A fact fearlessManager.running returns Running
+A fact (Path ↦ Job) ∈ Running holds
+
+Terminology Path isRunning:
+A fact Path isRunning _Job
+
+Terminology Path mountsName ProjectName:
+A fact Path isRegistered(_Kind,map(_Entries (_TypeName ↦ msg(ProjectName)) _Entries))
+
+//The compilation or the run of the project at the first path uses the files of the project at the second path.
+Terminology Path uses Path:
+A fact Path isRunning
+
+Terminology Path uses Path':
+A fact Path isRunning run(_TypeName,_InputFile)
+A fact Path mountsName ProjectName
+A fact Path' isNamed ProjectName
+
+//The targets. A program can send a name that a person changed: the message is refused, and the names are read again.
+
+Terminology name(ProjectName) isAt Path:
+A fact Path isNamed ProjectName
+A fact os.nameOf(Path) returns ProjectName
+
+Terminology full(ProjectName,Path) isAt Path:
+A fact name(ProjectName) isAt Path
+
+Terminology name(ProjectName) isUnknown nameNotRegistered:
+A fact not(_Path isNamed ProjectName)
+
+Terminology name(ProjectName) isUnknown nameNotCurrent:
+A fact Path isNamed ProjectName
+A fact not(os.nameOf(Path) returns ProjectName)
+
+Terminology full(ProjectName,Path) isUnknown pathNotRegistered:
+A fact not(Path isRegistered)
+
+Terminology full(ProjectName,Path) isUnknown nameNotCurrent:
+A fact Path isRegistered
+A fact not(full(ProjectName,Path) isAt Path)
+
+//The edits
+
+Terminology editMetadata(Metadata) means replace(Metadata):
+A fact 0 = 0
+
+Terminology editMetadata(info(Path)) means replace(Metadata):
+A fact os.readInfo(Path) returns Metadata
+
+Terminology register(Path) means register(Path):
+A fact 0 = 0
+
+Terminology forget(Path) means forget(Path):
+A fact 0 = 0
+
+Terminology forget(Target) means forget(Path):
+A fact Target isAt Path
+
+Terminology kind(Target,Kind) means kind(Path,Kind):
+A fact Target isAt Path
+
+Terminology mount(Target,TypeName,Target') means mount(Path,TypeName,ProjectName):
+A fact Target isAt Path
+A fact Target' isAt Path'
+A fact Path' isNamed ProjectName
+
+Terminology unmount(Target,TypeName) means unmount(Path,TypeName):
+A fact Target isAt Path
+
+Terminology attenuate(Target,TypeName,TypeList) means attenuate(Path,TypeName,TypeList):
+A fact Target isAt Path
+
+Terminology Message turnsInto Metadata:
+A fact Message means Edit
+A fact fearlessManager.metadata returns Metadata'
+A fact Metadata'[Edit] ≡ Metadata
+
+Terminology Path getsName ProjectName: //the name after an edit
+A fact Path isNamed ProjectName
+
+Terminology Path getsName ProjectName:
+A fact not(Path isRegistered)
+A fact os.nameOf(Path) returns ProjectName
+
+Terminology canNotJoin(Path,Metadata,noProjectAtPath):
+A fact not(os.nameOf(Path) returns _ProjectName)
+
+Terminology canNotJoin(Path,Metadata,sameOrInsideOtherProject):
+A fact Path' ∈ Metadata.paths holds
+A fact Path ≠ Path'
+A fact oneOf {os.sameOrInside(Path,Path'),os.sameOrInside(Path',Path)}
+
+Terminology canNotJoin(Path,Metadata,folderTimeDoesNotChange):
+A fact not(os.folderTimeChangesAt(Path))
+
+Terminology canNotJoin(Path,Metadata,newMetadataIsNotValid):
+A fact os.nameOf(Path) returns ProjectName
+A fact Path' ∈ Metadata.paths holds
+A fact Path ≠ Path'
+A fact Path' getsName ProjectName
+
+//The reasons to refuse a message
+
+Terminology Message isRefusedBecause managerIsQuitting:
+A fact fearlessManager.isQuitting
+
+Terminology Message isRefusedBecause Error:
+A fact Target ∈ Message.targets holds
+A fact Target isUnknown Error
+
+Terminology forget(Path) isRefusedBecause pathNotRegistered:
+A fact not(Path isRegistered)
+
+Terminology editMetadata(info(Path)) isRefusedBecause noInfoInFile:
+A fact not(os.readInfo(Path) returns _Info)
+
+Terminology editMetadata(info(Path)) isRefusedBecause newMetadataIsNotValid:
+A fact os.readInfo(Path) returns Info
+A fact not(Info = _Metadata)
+
+Terminology editMetadata(Info) isRefusedBecause newMetadataIsNotValid:
+A fact not(Info = _Metadata)
+
+Terminology Message isRefusedBecause Error:
+A fact Message turnsInto Metadata
+A fact Path ∈ Metadata.paths holds
+A fact not(Path isRegistered)
+A fact canNotJoin(Path,Metadata,Error)
+
+Terminology Message isRefusedBecause projectIsBusy: //the metadata of a project in use does not change
+A fact Message turnsInto Metadata
+A fact fearlessManager.metadata returns Metadata'
+A fact Metadata'.get(Path) ≡ Project
+A fact not(Metadata.get(Path) ≡ Project)
+A fact _Path uses Path
+
+Terminology deleteCache(Target) isRefusedBecause projectIsBusy:
+A fact Target isAt Path
+A fact _Path uses Path
+
+Terminology compile(Target) isRefusedBecause projectIsBusy:
+A fact Target isAt Path
+A fact Path isRunning
+
+Terminology run(Target,TypeName,InputFile) isRefusedBecause projectIsBusy:
+A fact Target isAt Path
+A fact Path isRunning Job
+A fact not(Job = run(TypeName,_InputFile))
+
+Terminology run(Target,TypeName,InputFile) isRefusedBecause projectCanNotRun:
+A fact Target isAt Path
+A fact not(os.canRun(Path,TypeName))
+
+Terminology run(Target,TypeName,InputFile) isRefusedBecause Error:
+A fact Target isAt Path
+A fact not(Path isRunning)
+A fact Path mountsName ProjectName
+A fact name(ProjectName) isUnknown Error
+
+Terminology run(Target,TypeName,InputFile) isRefusedBecause mountedProjectIsNotOfKindData:
+A fact Target isAt Path
+A fact not(Path isRunning)
+A fact Path mountsName ProjectName
+A fact Path' isNamed ProjectName
+A fact not(Path' isRegistered("data",_Mount))
+
+Terminology run(Target,TypeName,InputFile) isRefusedBecause projectIsBusy:
+A fact Target isAt Path
+A fact not(Path isRunning)
+A fact Path mountsName ProjectName
+A fact Path' isNamed ProjectName
+A fact Path' isRunning
+
+Terminology run(Target,TypeName,InputFile) isRefusedBecause mountedProjectDoesNotCompile:
+A fact Target isAt Path
+A fact not(Path isRunning)
+A fact Path mountsName ProjectName
+A fact Path' isNamed ProjectName
+A fact not(os.compiles(Path'))
+
+Terminology terminate(Path) isRefusedBecause projectIsNotBusy:
+A fact not(_Path uses Path)
+
+Terminology terminate(Target) isRefusedBecause projectIsNotBusy:
+A fact Target isAt Path
+A fact not(_Path uses Path)
+
+Terminology packageInfo(Target,PackageName) isRefusedBecause packageHasNoInfoFile:
+A fact Target isAt Path
+A fact PackageName ≠ "base"
+A fact not(os.infoFile(Path,PackageName) returns _Content)
+
+Characters: isClaimQuestion
+
+Terminology openers(Path) isClaimQuestion:
+A fact 0 = 0
+
+Terminology extensions isClaimQuestion:
+A fact 0 = 0
+
+Terminology Message isRefusedBecause infoFileIsNotValid:
+A fact Message isClaimQuestion
+A fact Path isRegistered("code",_Mount)
+A fact not(os.claims(Path) returns _Claims)
+
+Story:
+A fact Message isRefusedBecause _Error
+B action require fearlessManager$do(Message) throws _Error
+
+Story:
+A fact fearlessManager$do(Message) throws Error
+B require Message isRefusedBecause Error
+
+Story:
+A fact not(Message isRefusedBecause _Error)
+B require hasOutcome(fearlessManager$do(Message))
+
+Story: //a refused message changes nothing
+A fact fearlessManager.metadata returns Metadata
+A fact os.savedInfo returns Info
+B action fearlessManager$do(Message) throws Error
+C after fearlessManager.metadata returns Metadata
+C after os.savedInfo returns Info
+
+Story:
+A fact Target ∈ Message.targets holds
+A fact Target isUnknown _Error
+B action fearlessManager$do(Message) throws Error
+C action require fearlessManager$do(refreshCache) returns done
+
+//The metadata and the names
+
+Story:
+A fact Message turnsInto Metadata
+B action fearlessManager$do(Message) returns done
+C after fearlessManager.metadata returns Metadata
+C after os.savedInfo returns Metadata
+
+Story: //the kept projects keep their name, and each new project gets the name of its folder
+A fact Message turnsInto Metadata
+A fact Path ∈ Metadata.paths holds
+A fact Path getsName ProjectName
+B action fearlessManager$do(Message) returns done
+C after Path isNamed ProjectName
+
+Story: //a forgotten project has no name
+A action fearlessManager$do(Message) returns done
+B after not(hasNameOnly(_Path))
+
+Characters: hasNameOnly
+
+Terminology hasNameOnly(Path):
+A fact Path isNamed _ProjectName
+A fact not(Path isRegistered)
+
+Story: //a new project is compiled again
+A fact not(Path isRegistered)
+B action fearlessManager$do(register(Path)) returns done
+C after Path isRegistered("idle",map())
+C after not(os.hasCache(Path))
+
+Story:
+A fact Path isRegistered
+B action fearlessManager$do(forget(Path)) returns done
+C after not(Path isRegistered)
+D action os$reconcile
+
+Characters: hasUniqueName, otherNamed
+
+Terminology otherNamed(Path,ProjectName):
+A fact Path' isRegistered
+A fact Path ≠ Path'
+A fact os.nameOf(Path') returns ProjectName
+
+Terminology Path hasUniqueName ProjectName:
+A fact Path isRegistered
+A fact os.nameOf(Path) returns ProjectName
+A fact not(otherNamed(Path,ProjectName))
+
+Story:
+A fact Path hasUniqueName ProjectName
+B action require fearlessManager$do(refreshCache) returns done
+C after Path isNamed ProjectName
+
+Story: //a run does not continue with the wrong data
+A fact Path uses Path'
+A fact Path' isNamed ProjectName
+A fact not(Path' hasUniqueName ProjectName)
+B action fearlessManager$do(refreshCache) returns done
+C after not(Path isRunning)
+C after not(Path' isNamed ProjectName)
+
+Characters: usesRenamed
+
+Terminology usesRenamed(Path):
+A fact Path uses Path'
+A fact Path' isNamed ProjectName
+A fact not(Path' hasUniqueName ProjectName)
+
+Story:
+A fact Path isRunning Job
+A fact not(usesRenamed(Path))
+B action fearlessManager$do(refreshCache) returns done
+C after Path isRunning Job
+
+Story:
+A fact fearlessManager.metadata returns Metadata
+B action fearlessManager$do(metadata) returns Info
+C after Info = Metadata
+
+Characters: has
+
+Signature: Info has Entry holds
+
+Notation: map(Entries Entry Entries') has Entry holds
+
+Story:
+A fact Path isNamed ProjectName
+A fact _Path uses Path
+B action require fearlessManager$do(names) returns map(("busy" ↦ Info) ("available" ↦ Info'))
+C after Info has (ProjectName ↦ msg(Path)) holds
+C after not(Info' has (ProjectName ↦ msg(Path)) holds)
+
+Story:
+A fact Path isNamed ProjectName
+A fact not(_Path uses Path)
+B action require fearlessManager$do(names) returns map(("busy" ↦ Info) ("available" ↦ Info'))
+C after not(Info has (ProjectName ↦ msg(Path)) holds)
+C after Info' has (ProjectName ↦ msg(Path)) holds
+
+Story:
+A fact fearlessManager.metadata returns Metadata
+A fact fearlessManager.names returns Names
+B action fearlessManager$do(Message) returns done
+C fact not(fearlessManager.metadata returns Metadata)
+D action fearlessManager$tellChanged
+
+Story:
+A fact fearlessManager.names returns Names
+B action fearlessManager$do(refreshCache) returns done
+C fact not(fearlessManager.names returns Names)
+D action fearlessManager$tellChanged
+
+Story: //a run that starts is not a change
+A action fearlessManager$do(changes) returns done
+B action fearlessManager$do(run(Target,TypeName,InputFile)) returns done
+C after not(fearlessManager$tellChanged)
+
+//The packages
+
+Story:
+A fact Target isAt Path
+A fact os.packagesInfo(Path) returns Info
+B action fearlessManager$do(packages(Target)) returns Info'
+C after Info' = Info
+
+Story:
+A fact Target isAt Path
+A fact PackageName ≠ "base"
+A fact os.infoFile(Path,PackageName) returns Content
+B action fearlessManager$do(packageInfo(Target,PackageName)) returns Content'
+C after Content' = Content
+
+Story:
+A fact fearlessManager.infoBase returns Content
+B action fearlessManager$do(packageInfo(Target,"base")) returns Content'
+C after Content' = Content
+
+//The compilations and the runs
+
+Story:
+A fact Target isAt Path
+B action fearlessManager$do(compile(Target)) returns done
+C after Path isRunning compile
+D action fearlessManager$tell(Path,started(compile))
+
+Story:
+A fact Target isAt Path
+A fact not(Path isRunning)
+B action fearlessManager$do(run(Target,TypeName,InputFile)) returns done
+C after Path isRunning run(TypeName,InputFile)
+D action fearlessManager$tell(Path,started(run(TypeName,InputFile)))
+
+Story:
+A fact Target isAt Path
+A fact Path mountsName ProjectName
+A fact Path' isNamed ProjectName
+B action fearlessManager$do(run(Target,TypeName,InputFile)) returns done
+C after os.isCompiled(Path')
+
+Story: //the main that is already running opens one more file
+A fact Target isAt Path
+A fact Path isRunning run(TypeName,InputFile)
+B action fearlessManager$do(run(Target,TypeName,Path')) returns done
+C after Path isRunning run(TypeName,InputFile)
+C after child(Path).gotFile(Path')
+
+Story:
+A action child(Path)$prints(Str)
+B fact Path isRunning run(_TypeName,_InputFile)
+C action fearlessManager$tell(Path,output(Str))
+
+Story:
+A action child(Path)$prints(Str)
+B fact Path isRunning compile
+C action fearlessManager$tell(Path,compileError(Str))
+
+Story:
+A action child(Path)$ends
+B after not(Path isRunning)
+C action fearlessManager$tell(Path,terminated)
+
+Story: //a run does not continue with data that does not compile any more
+A fact Path isRunning compile
+A fact not(child(Path).printed returns "")
+A fact Path' uses Path
+B action child(Path)$ends
+C after not(Path' isRunning)
+C after not(os.isCompiled(Path))
+
+Story:
+A fact Path' uses Path
+A fact not(os.compiles(Path))
+B action fearlessManager$do(run(Target,TypeName,InputFile)) throws mountedProjectDoesNotCompile
+C after not(Path' isRunning)
+
+Characters: .hasUnchosenExtension, .hasShortcuts
+
+Todo: os.hasUnchosenExtension(Path) //a claim of the project has no extension
+
+Todo: os.hasShortcuts(Path) //the desktop of the person has the shortcuts of the project
+
+Story:
+A fact Path isRunning compile
+A fact child(Path).printed returns ""
+B action child(Path)$ends
+C after not(os.hasUnchosenExtension(Path))
+C after os.hasShortcuts(Path)
+D action os$reconcile
+
+Story:
+A fact Path isRunning
+B action fearlessManager$do(terminate(Path)) returns done
+C after not(Path isRunning)
+
+Story:
+A fact not(Path isRunning)
+A fact Path' uses Path
+B action fearlessManager$do(terminate(Path)) returns done
+C after not(Path' isRunning)
+
+Story:
+A fact Target isAt Path
+A fact Path' uses Path
+B action fearlessManager$do(terminate(Target)) returns done
+C after not(Path' uses Path)
+
+Story:
+A fact Target isAt Path
+B action fearlessManager$do(deleteCache(Target)) returns done
+C after not(os.hasCache(Path))
+
+Story:
+A fact Target isAt Path
+B action fearlessManager$do(follow(Target)) returns done
+C action child(Path)$prints(Str)
+D fact Path isRunning run(_TypeName,_InputFile)
+E action fearlessManager$tell(Path,output(Str))
+
+//The files of the desk. Each extension of the claims has one icon.
+
+Characters: claims, claimedTwice
+
+Terminology Path claims Claim:
+A fact Path isRegistered("code",_Mount)
+A fact os.claims(Path) returns Claims
+A fact Claim ∈ Claims holds
+
+Terminology claimedTwice(OSExtension):
+A fact Path claims claim(TypeName,OSExtension,Path'')
+A fact Path' claims claim(TypeName',OSExtension,Path''')
+A fact (Path,TypeName,Path'') ≠ (Path',TypeName',Path''')
+
+Story:
+A fact Path claims claim(TypeName,OSExtension,Path'')
+A fact Path isNamed ProjectName
+A fact os.extensionOf(Path') returns OSExtension
+B action require fearlessManager$do(openers(Path')) returns Openers
+C after opener(Path'',run(full(ProjectName,Path),TypeName,Path')) ∈ Openers holds
+
+Characters: isClaimed
+
+Terminology isClaimed(OSExtension,TypeName,Path,Path'):
+A fact Path claims claim(TypeName,OSExtension,Path')
+
+Story:
+A fact os.extensionOf(Path') returns OSExtension
+B action fearlessManager$do(openers(Path')) returns Openers
+C fact opener(Path'',Message) ∈ Openers holds
+C fact Message = run(full(ProjectName,Path),TypeName,Path')
+D require isClaimed(OSExtension,TypeName,Path,Path'')
+
+Story:
+A fact Path claims claim(TypeName,OSExtension,Path')
+A fact not(claimedTwice(OSExtension))
+B action fearlessManager$do(extensions) returns Icons
+C after (OSExtension ↦ Path') ∈ Icons holds
+
+Story:
+A fact claimedTwice(OSExtension)
+A fact fearlessManager.conflictIcon returns Path
+B action fearlessManager$do(extensions) returns Icons
+C after (OSExtension ↦ Path) ∈ Icons holds
+
+Characters: hasIcon
+
+Signature: hasIcon(Icons,OSExtension) holds
+
+Notation: hasIcon(Icons,OSExtension) holds where:
+- (OSExtension ↦ _Path) ∈ Icons holds
+
+Story: //no other extension is changed, except the ones of fearless
+A action fearlessManager$do(extensions) returns Icons
+B fact isFearless(OSExtension) holds
+C require hasIcon(Icons,OSExtension) holds
+
+Characters: isClaimedByAny
+
+Terminology isClaimedByAny(OSExtension):
+A fact _Path claims claim(_TypeName,OSExtension,_Path)
+
+Story:
+A fact not(isClaimedByAny(OSExtension))
+A fact not(isFearless(OSExtension) holds)
+B action fearlessManager$do(extensions) returns Icons
+C after not(hasIcon(Icons,OSExtension) holds)

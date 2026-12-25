@@ -1,0 +1,223 @@
+//The start and the end of fearlessManager.
+//The single manager is the fearlessManager that holds the lock of a file single_manager_at_ Port .lock in the managerFolder, and listens on Port.
+//The managerFolder has one lock file, the file projects.info, and the folders icons and locks.
+
+Axiom: a fearlessManager and a fearlessMessage of the same version find the same managerFolder.
+
+Axiom: the desk releases a lock when the process that holds that lock ends, and the lock follows its file when the file is renamed.
+
+Characters: no_manager.lock, candidate_manager.lock, single_manager_at_, .lock
+
+NonTerminals: LockFile, LockFiles, Port
+
+Grammar:
+Port ::= ℕ
+LockFile ::= no_manager.lock | candidate_manager.lock | single_manager_at_ Port .lock
+LockFiles ::= {LockFile1 ,.., LockFilen}
+
+Well formedness:
+in Port ::= ℕ : 0 < ℕ holds
+in Port ::= ℕ : ℕ < 65536 holds
+
+Characters: .exists, .lockFiles, .isLocked, .holdsLock, $create, $createByOther, $deleteByOther, $takeAllLocks, $keepOnly, $createLock
+
+Characters: $rename, $start, $end, $wait, $listen, $stopListening, isSingleManager
+
+Todo: managerFolder.exists
+
+Todo: managerFolder.lockFiles returns LockFiles
+
+Todo: managerFolder.isLocked(LockFile) //another process holds the lock
+
+Todo: fearlessManager.holdsLock(LockFile)
+
+Todo: managerFolder$create returns done //with no_manager.lock, projects.info with no content, and the folders icons and locks
+
+Todo: managerFolder$createByOther //another process creates the folder
+
+Todo: managerFolder$deleteByOther //another program deletes the folder
+
+Todo: managerFolder$takeAllLocks
+
+Todo: managerFolder$keepOnly(LockFile) //the other lock files are deleted
+
+Todo: managerFolder$createLock(LockFile) returns done //with the lock already taken
+
+Todo: managerFolder$rename(LockFile,LockFile')
+
+Todo: fearlessManager$start
+
+Todo: fearlessManager$end
+
+Todo: fearlessManager$wait
+
+Todo: fearlessManager$listen returns Port //the os picks the port
+
+Todo: fearlessManager$stopListening
+
+Terminology isSingleManager(Port):
+A fact fearlessManager.holdsLock(single_manager_at_ Port .lock)
+
+Characters: .savedInfo, .defaultQueue, .isHolder, $loadProjectsInfo, $lockAssociations, $unlockAssociations, $removeOldCaches, $serve
+
+Todo: os.savedInfo returns Info //the content of the file projects.info, undefined when that content is not an Info
+
+Todo: fearlessManager.defaultQueue returns Queue //the messages that bring fearlessManager to the default state
+
+Todo: os.isHolder //this copy of the program opens the files with extension .fearless
+
+Todo: os$lockAssociations returns done
+
+Todo: os$lockAssociations throws Error
+
+Todo: os$unlockAssociations
+
+Define fearlessManager$loadProjectsInfo returns done:
+A fact os.savedInfo returns Info
+B action fearlessManager$editMetadata(Info) returns done
+
+Define fearlessManager$loadProjectsInfo returns done:
+A fact os.savedInfo returns Info
+B action fearlessManager$editMetadata(Info) throws _Error
+C fact fearlessManager.queue returns [Messages]
+C fact fearlessManager.defaultQueue returns [Messages']
+D action fearlessManager$queue ← [Messages' Messages]
+
+Define fearlessManager$loadProjectsInfo returns done:
+A fact not(os.savedInfo returns _Info)
+A fact fearlessManager.queue returns [Messages]
+A fact fearlessManager.defaultQueue returns [Messages']
+B action fearlessManager$queue ← [Messages' Messages]
+
+Characters: $removeOuts
+
+Todo: os$removeOuts(Set) //the folder .fearless_out of each of those projects
+
+Define fearlessManager$removeOldCaches returns done:
+A action propagate os$lockAssociations returns done
+B fact os.isHolder
+C action os$unlockAssociations
+
+Define fearlessManager$removeOldCaches returns done:
+A action propagate os$lockAssociations returns done
+B fact not(os.isHolder)
+C action os$unlockAssociations
+D fact fearlessManager.projectsInfo returns ProjectsInfo
+E action os$removeOuts(@ProjectsInfo.paths)
+
+Characters: $startReconcile, $startOnClick
+
+Todo: os$startOnClick(Path) //the program fearlessOnClick makes the desk agree with the claims of the projects
+
+Define fearlessManager$startReconcile returns done:
+A action propagate fearlessManager$assetFile("base.IconsConflict") returns Path
+B action os$startOnClick(Path)
+
+Define fearlessManager$serve returns done:
+A fact fearlessManager.holdsLock(no_manager.lock)
+B action managerFolder$rename(no_manager.lock,candidate_manager.lock)
+C action propagate fearlessManager$loadProjectsInfo returns done
+D action propagate fearlessManager$removeOldCaches returns done
+E action fearlessManager$listen returns Port
+F action managerFolder$rename(candidate_manager.lock,single_manager_at_ Port .lock)
+G after isSingleManager(Port)
+H action propagate fearlessManager$startReconcile returns done
+
+Story:
+A fact managerFolder.exists
+A fact managerFolder.lockFiles returns LockFiles
+A fact LockFile ∈ LockFiles holds
+A fact not(managerFolder.isLocked(_LockFile))
+B action fearlessManager$start
+C action managerFolder$takeAllLocks
+D action managerFolder$keepOnly(LockFile)
+E action managerFolder$rename(LockFile,no_manager.lock)
+F action fearlessManager$serve returns done
+
+Story:
+A fact not(managerFolder.exists)
+B action fearlessManager$start
+C action managerFolder$create returns done
+D action fearlessManager$serve returns done
+
+Story:
+A fact not(managerFolder.exists)
+B action fearlessManager$start
+C action managerFolder$createByOther
+D action fearlessManager$end
+
+Story:
+A fact managerFolder.isLocked(no_manager.lock)
+B action fearlessManager$start
+C action fearlessManager$wait
+D action fearlessManager$start
+
+Story:
+A fact managerFolder.exists
+A fact managerFolder.lockFiles returns {}
+B action fearlessManager$start
+C action managerFolder$createLock(no_manager.lock) returns done
+D action fearlessManager$serve returns done
+
+Story:
+A fact managerFolder.isLocked(LockFile)
+A fact LockFile ≠ no_manager.lock
+B action fearlessManager$start
+C action fearlessManager$end
+
+Story:
+A fact isSingleManager(Port)
+A fact fearlessManager.queue returns [Messages]
+B action managerFolder$deleteByOther
+C action fearlessManager$queue ← [quit Messages]
+
+//The state at the start
+
+Story:
+A action fearlessManager$start
+B after fearlessManager.projectsInfo returns list()
+B after fearlessManager.names returns {}
+B after fearlessManager.queue returns []
+B after fearlessManager.followers returns []
+B after fearlessManager.told returns (list(),{})
+B after fearlessManager.longLived returns {}
+
+//The invariants
+
+Characters: brokenState, .otherSingleManager
+
+Todo: managerFolder.otherSingleManager
+
+Terminology brokenState:
+A fact managerFolder.otherSingleManager
+A fact isSingleManager(_Port)
+
+Terminology brokenState:
+A fact fearlessManager.names returns Names
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact (TaggedText ↦ _ProjectName) ∈ Names holds
+A fact not(TaggedText ∈ ProjectsInfo.paths holds)
+
+Terminology brokenState:
+A fact fearlessManager.longLived returns LongLivedMap
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact (Path ↦ run(full(_ProjectName,Path),_TypeName,_InputFile)) ∈ LongLivedMap holds
+A fact ProjectsInfo.get(Path) ≡ Project
+A fact not(Project.kind ≡ "code")
+
+Terminology brokenState:
+A fact fearlessManager.longLived returns LongLivedMap
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact fearlessManager.names returns Names
+A fact ProjectName ∈ LongLivedMap.mountedNames(ProjectsInfo) holds
+A fact not(Names.projectOf(ProjectsInfo,ProjectName) ≡ _Project)
+
+NonTerminals: Step
+
+Grammar:
+Step ::= $serve returns done | $editMetadata(Info) returns done | $dispatch(LongLivedMessage) returns done | $names ← Names
+
+Story:
+A fact not(brokenState)
+B action fearlessManager Step
+C after not(brokenState)

@@ -1,0 +1,230 @@
+//Which names a fearless project can have, and which folders of a desk are well shaped.
+//A well shaped folder can be copied to every operating system, also as a zip file.
+
+NonTerminals: LowerLetter, UpperLetter, Digit, DigitPos, NameStart, NamePart, LowerOrDigit, TypeChar
+
+NonTerminals: TypedProjectName, TypedTypeName, TypeBaseName, TypedPackageName, TypedOSExtension
+
+NonTerminals: ValidSegment, SegmentBase, FearlessExtension, MultiExtension, ReservedName
+
+Grammar:
+LowerLetter ::= "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | "k" | "l" | "m" \
+  | "n" | "o" | "p" | "q" | "r" | "s" | "t" | "u" | "v" | "w" | "x" | "y" | "z"
+UpperLetter ::= "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | "K" | "L" | "M" \
+  | "N" | "O" | "P" | "Q" | "R" | "S" | "T" | "U" | "V" | "W" | "X" | "Y" | "Z"
+DigitPos ::= "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
+Digit ::= "0" | DigitPos
+LowerOrDigit ::= LowerLetter | Digit
+NameStart ::= LowerLetter | "_"
+NamePart ::= LowerOrDigit | "_"
+TypeChar ::= NamePart | UpperLetter
+ProjectName ::= Str
+TypeName ::= Str
+PackageName ::= Str
+OSExtension ::= Str
+TypedProjectName ::= NameStart NamePart1 .. NamePartn
+TypedTypeName ::= TypedPackageName "." TypeBaseName
+TypeBaseName ::= "_" TypeBaseName | TypeBaseName "'" | UpperLetter TypeChar1 .. TypeCharn
+TypedPackageName ::= LowerLetter NamePart1 .. NamePartn
+TypedOSExtension ::= LowerOrDigit1 .. LowerOrDigitn
+ValidSegment ::= SegmentBase | SegmentBase "." TypedOSExtension | SegmentBase "." MultiExtension
+SegmentBase ::= NameStart NamePart1 .. NamePartn
+FearlessExtension ::= "f" "e" "a" "r" "l" "e" "s" "s" \
+  | "f" "a" "p" "p" Digit Digit' Digit'' \
+  | "f" "f" "i" "l" "e" Digit Digit' Digit''
+MultiExtension ::= "c" "s" "s" "." "m" "a" "p" | "d" "." "t" "s" | "d" "." "t" "s" "." "m" "a" "p" | "j" "s" "." "m" "a" "p" \
+  | "m" "i" "n" "." "c" "s" "s" | "m" "i" "n" "." "j" "s" \
+  | "t" "a" "r" "." "b" "z" "2" | "t" "a" "r" "." "g" "z" | "t" "a" "r" "." "l" "z" | "t" "a" "r" "." "l" "z" "4" \
+  | "t" "a" "r" "." "x" "z" | "t" "a" "r" "." "z" "s" "t"
+ReservedName ::= "c" "o" "n" | "p" "r" "n" | "a" "u" "x" | "n" "u" "l" | "c" "o" "m" DigitPos | "l" "p" "t" DigitPos
+
+Well formedness:
+in ProjectName ::= Str : typed(Str) ≡ [_TypedProjectName]
+in TypeName ::= Str : typed(Str) ≡ [_TypedTypeName]
+in PackageName ::= Str : typed(Str) ≡ [_TypedPackageName]
+in OSExtension ::= Str : typed(Str) ≡ [_TypedOSExtension]
+in TypedProjectName ::= NameStart NamePart1 .. NamePartn : NameStart NamePart1 .. NamePartn = _SegmentBase
+in TypedPackageName ::= LowerLetter NamePart1 .. NamePartn : not(LowerLetter NamePart1 .. NamePartn = _ReservedName)
+in TypedOSExtension ::= LowerOrDigit1 .. LowerOrDigitn : 1 ≤ n holds
+in TypedOSExtension ::= LowerOrDigit1 .. LowerOrDigitn : n ≤ 16 holds
+in SegmentBase ::= NameStart NamePart1 .. NamePartn : n ≤ 190 holds
+in SegmentBase ::= NameStart NamePart1 .. NamePartn : not(NameStart NamePart1 .. NamePartn = _ReservedName)
+
+Characters: isProjectName, isFearless
+
+Signature: isProjectName(Str) holds
+
+Notation: isProjectName(ProjectName) holds
+
+Signature: isFearless(OSExtension) holds
+
+Notation: isFearless(OSExtension) holds where:
+- typed(OSExtension) ≡ [_FearlessExtension]
+
+Story:
+A require isProjectName("hello_2") holds
+A require not(isProjectName("Hello") holds)
+A require not(isProjectName("con") holds)
+A require not(isProjectName("2d") holds)
+
+Story:
+A require isFearless("fapp810") holds
+A require not(isFearless("html") holds)
+
+//The Files are what the desk shows in a folder, or what the programs find in a zip file.
+//A Segment is the name of one of them. A folder with a name that is not made of ascii characters is not well shaped, so that name has no Segment.
+
+NonTerminals: Files, Node, Segment, Visibility
+
+Characters: folder, zip, file, other, :, visible, hidden, seg
+
+Grammar:
+Segment ::= seg(TypedStr)
+Files ::= [(Segment1 : Node1) .. (Segmentn : Noden)]
+Node ::= folder(Files) | zip(Files) | file | other
+Visibility ::= visible | hidden
+
+Characters: lower, lowerText, length, baseName, badName, sameName, zipOfFolder, ok, wellShaped
+
+Signature: lowerText([TypedStr]) ≝ [TypedStr']
+
+Notation: lowerText([UnicodeC1 .. UnicodeCn]) ≝ [UnicodeC'1 .. UnicodeC'n] where:
+- lower(UnicodeC1) ≡ UnicodeC'1
+- ..
+- lower(UnicodeCn) ≡ UnicodeC'n
+
+Signature: lower(UnicodeC) ≝ UnicodeC'
+
+Notation: lower(UnicodeC) ≝ UnicodeC where:
+- not(UnicodeC = _UpperLetter)
+
+Notation: lower(UnicodeC) ≝ UnicodeC' where:
+- UnicodeC UnicodeC' ∈ {"A" "a","B" "b","C" "c","D" "d","E" "e","F" "f","G" "g","H" "h","I" "i","J" "j","K" "k","L" "l","M" "m","N" "n","O" "o","P" "p","Q" "q","R" "r","S" "s","T" "t","U" "u","V" "v","W" "w","X" "x","Y" "y","Z" "z"} holds
+
+Signature: length(Segment) ≝ ℕ
+
+Notation: length(seg(UnicodeC1 .. UnicodeCn)) ≝ n
+
+//The text before the first ".", without the spaces at its end.
+Signature: baseName([TypedStr]) ≝ [TypedStr']
+
+Notation: baseName([TypedStr "." TypedStr']) ≝ baseName([TypedStr]) where:
+- not([TypedStr] = [_TypedStr "." _TypedStr])
+
+Notation: baseName([TypedStr " "]) ≝ baseName([TypedStr]) where:
+- not([TypedStr] = [_TypedStr "." _TypedStr])
+
+Notation: baseName([TypedStr]) ≝ [TypedStr] where:
+- not([TypedStr] = [_TypedStr "." _TypedStr])
+- not([TypedStr] = [_TypedStr " "])
+
+//A name that some operating system refuses. The double quote is refused too.
+Signature: badName(Segment) holds
+
+Notation: badName(seg(TypedStr ".")) holds
+
+Notation: badName(seg(TypedStr " ")) holds
+
+Notation: badName(seg(TypedStr UnicodeC TypedStr')) holds where:
+- UnicodeC ∈ {"<",">",":","/","\","|","?","*"} holds
+
+Notation: badName(seg(TypedStr)) holds where:
+- baseName([TypedStr]) ≡ [TypedStr']
+- lowerText([TypedStr']) ≡ [_ReservedName]
+
+Notation: badName(seg(TypedStr)) holds where:
+- baseName([TypedStr]) ≡ [TypedStr']
+- lowerText([TypedStr']) ≡ [TypedStr'']
+- TypedStr'' ∈ {"c" "o" "n" "i" "n" "$","c" "o" "n" "o" "u" "t" "$"} holds
+
+//Uppercase and lowercase are the same on some operating systems.
+Signature: sameName(Files) holds
+
+Notation: sameName([(Segment1 : Node1) .. (Segmentn : Noden) (seg(TypedStr) : Node) (Segment'1 : Node'1) .. (Segment'm : Node'm) (seg(TypedStr') : Node') (Segment''1 : Node''1) .. (Segment''k : Node''k)]) holds where:
+- lowerText([TypedStr]) ≡ [TypedStr'']
+- lowerText([TypedStr']) ≡ [TypedStr'']
+
+Signature: Segment ∈ Files holds
+
+Notation: Segmenti ∈ [(Segment1 : Node1) .. (Segmentn : Noden)] holds
+
+//A person opens a zip file as a folder next to that zip file.
+Signature: zipOfFolder(Files) holds
+
+Notation: zipOfFolder(Files) holds where:
+- seg(TypedStr) ∈ Files holds
+- seg(TypedStr "." "z" "i" "p") ∈ Files holds
+- not([TypedStr] = ["." _TypedStr])
+
+//The two numbers are the characters of the path until here, and the zip files around.
+Signature: ok(Files,Visibility,ℕ,ℕ') holds
+
+Notation: ok([(Segment1 : Node1) .. (Segmentn : Noden)],Visibility,ℕ,ℕ') holds where:
+- not(sameName([(Segment1 : Node1) .. (Segmentn : Noden)]) holds)
+- Visibility = hidden or not(zipOfFolder([(Segment1 : Node1) .. (Segmentn : Noden)]) holds)
+- ok(Segment1,Node1,Visibility,ℕ + length(Segment1),ℕ') holds
+- ..
+- ok(Segmentn,Noden,Visibility,ℕ + length(Segmentn),ℕ') holds
+
+Signature: ok(Segment,Node,Visibility,ℕ,ℕ') holds
+
+Notation: ok(seg(SegmentBase),folder(Files),visible,ℕ,ℕ') holds where:
+- ℕ ≤ 200 holds
+- Files ≠ []
+- ok(Files,visible,ℕ + 1,ℕ') holds
+
+Notation: ok(seg(SegmentBase "." TypedOSExtension),file,visible,ℕ,ℕ') holds where:
+- ℕ ≤ 200 holds
+- TypedOSExtension ≠ "z" "i" "p"
+
+Notation: ok(seg(SegmentBase "." MultiExtension),file,visible,ℕ,ℕ') holds where:
+- ℕ ≤ 200 holds
+
+Notation: ok(seg(SegmentBase "." "z" "i" "p"),zip(Files),visible,ℕ,ℕ') holds where:
+- ℕ ≤ 200 holds
+- ℕ' ≤ 64 holds
+- Files ≠ []
+- ok(Files,visible,ℕ - 3,ℕ' + 1) holds
+
+Notation: ok(Segment,file,Visibility,ℕ,0) holds where:
+- Visibility = hidden or Segment = seg("." _TypedStr)
+- ℕ ≤ 250 holds
+- not(badName(Segment) holds)
+
+Notation: ok(Segment,folder(Files),Visibility,ℕ,0) holds where:
+- Visibility = hidden or Segment = seg("." _TypedStr)
+- ℕ ≤ 250 holds
+- not(badName(Segment) holds)
+- Visibility = hidden or Files ≠ []
+- ok(Files,hidden,ℕ + 1,0) holds
+
+Signature: wellShaped(Files) holds
+
+Notation: wellShaped(Files) holds where:
+- Files ≠ []
+- ok(Files,visible,0,0) holds
+
+Story:
+A require wellShaped([(seg("a") : folder([(seg("b" "." "t" "x" "t") : file)]))]) holds
+A require not(wellShaped([]) holds)
+A require not(wellShaped([(seg("a") : folder([]))]) holds)
+A require not(wellShaped([(seg("a" "." "h") : other)]) holds)
+
+Story: //an uppercase letter is only in a hidden folder
+A require not(wellShaped([(seg("A" "." "h") : file)]) holds)
+A require wellShaped([(seg("." "g") : folder([(seg("A" "." "h") : file)]))]) holds
+A require not(wellShaped([(seg("." "g") : folder([(seg("A") : file) (seg("a") : file)]))]) holds)
+
+Story: //a zip file is a folder
+A require wellShaped([(seg("a" "." "z" "i" "p") : zip([(seg("b" "." "h") : file)]))]) holds
+A require not(wellShaped([(seg("a" "." "z" "i" "p") : zip([(seg("." "h") : file)]))]) holds)
+A require not(wellShaped([(seg("a" "." "z" "i" "p") : zip([(seg("b" "." "h") : file)])) (seg("a") : folder([(seg("b" "." "h") : file)]))]) holds)
+
+Story:
+A require badName(seg("C" "O" "N" " " "." "h")) holds
+A require not(badName(seg("." "c" "o" "n")) holds)
+
+Story: //a folder inside a well shaped folder can be copied alone
+A fact wellShaped([(Segment : folder(Files))]) holds
+A fact Segment ≠ seg("." _TypedStr)
+B require wellShaped(Files) holds

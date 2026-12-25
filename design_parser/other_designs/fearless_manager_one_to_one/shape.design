@@ -1,0 +1,280 @@
+//Which folders of a desk are well shaped.
+//A Desk models the folders that an operating system mounts. An Id is a folder, a File is a file,
+//and an Other is anything else that a folder can hold, such as a symbolic link.
+
+Characters: seg, :, zip, visible, hidden
+
+NonTerminals: Desk, Ids, Id, Folders, Folder, DirEntries, DirEntry, Element, File, Other, Segment, Segments, DeskPath
+
+NonTerminals: DeskNode, DeskEntries, DeskEntry, Zip, Visibility, ZipEntry
+
+//The Ids before the ";" are the roots of the desk. A Segment is a sequence of units: bytes, or numbers of 16 bits on windows.
+Grammar:
+Desk ::= [Ids ; Folders]
+Ids ::= Id1 .. Idn
+Folders ::= Folder1 .. Foldern
+Folder ::= Id {DirEntries}
+DirEntries ::= DirEntry1 .. DirEntryn
+DirEntry ::= (Segment : Element)
+Element ::= Id | File | Other
+Segment ::= seg(ℕ1 .. ℕn)
+Segments ::= Segment1 .. Segmentn
+DeskPath ::= [Id Segments]
+Zip ::= zip(ZipEntry1 .. ZipEntryn) //what a zip file holds
+ZipEntry ::= (Segment : Zip) | (Segment : File)
+DeskNode ::= Element | Zip
+DeskEntries ::= DeskEntry1 .. DeskEntryn
+DeskEntry ::= (Segment : DeskNode)
+Visibility ::= visible | hidden
+
+Characters: twoFolders, danglingId, twoEntries
+
+Signature: twoFolders([Folders]) holds
+
+Notation: twoFolders([Folders Id {DirEntries} Folders' Id {DirEntries'} Folders'']) holds
+
+//An Id that is a root, or that is in a folder, has a folder.
+Signature: danglingId([Ids ; Folders]) holds
+
+Notation: danglingId([_Ids Id _Ids ; Folders]) holds where:
+- not(Folders = _Folders Id {_DirEntries} _Folders)
+
+Notation: danglingId([Ids ; Folders]) holds where:
+- Folders = _Folders _Id {_DirEntries (_Segment : Id) _DirEntries} _Folders
+- not(Folders = _Folders Id {_DirEntries} _Folders)
+
+Signature: twoEntries({DirEntries}) holds
+
+Notation: twoEntries({DirEntries (Segment : Element) DirEntries' (Segment : Element') DirEntries''}) holds
+
+Well formedness:
+in Desk ::= [Ids ; Folders] : not(twoFolders([Folders]) holds)
+in Desk ::= [Ids ; Folders] : not(danglingId([Ids ; Folders]) holds)
+in Folder ::= Id {DirEntries} : not(twoEntries({DirEntries}) holds)
+
+Characters: .deskPath, .at, .text, .len, .isHidden, .isZip, .isZipOf, .folderNameOk, .fileNameOk, .hiddenNameOk
+
+Characters: .okTogether, .names, .wellShaped, .ok, .okEntry, .zip, .isRoot, ascii, lower, lowerText, forbidden, baseName
+
+//The DeskPath of the path that a TaggedText encodes; each desk defines it. It is undefined for the paths that the manager refuses.
+Signature: Desk.deskPath(TaggedText) ≝ DeskPath
+
+Signature: Desk.at(DeskPath) ≝ Element
+
+Notation: [_Ids Id _Ids ; Folders].at([Id]) ≝ Id
+
+Notation: Desk.at([Id Segments Segment]) ≝ Element where:
+- Desk.at([Id Segments]) ≡ Id'
+- Desk = [_Ids ; _Folders Id' {_DirEntries (Segment : Element) _DirEntries} _Folders]
+
+Signature: Desk.at(TaggedText) ≝ Element
+
+Notation: Desk.at(TaggedText) ≝ Desk.at(Desk.deskPath(TaggedText))
+
+Signature: Desk.isRoot(DeskNode) holds
+
+Notation: [_Ids Id _Ids ; Folders].isRoot(Id) holds
+
+//The character with an ascii number.
+Signature: ascii(ℕ) ≝ UnicodeC
+
+Signature: Desk.text(Segment) ≝ [TypedStr]
+
+Notation: Desk.text(seg(ℕ1 .. ℕn)) ≝ [UnicodeC1 .. UnicodeCn] where:
+- 32 ≤ ℕ1 holds
+- ..
+- 32 ≤ ℕn holds
+- ℕ1 ≤ 126 holds
+- ..
+- ℕn ≤ 126 holds
+- ascii(ℕ1) ≡ UnicodeC1
+- ..
+- ascii(ℕn) ≡ UnicodeCn
+
+Signature: Desk.len(Segment) ≝ ℕ
+
+Notation: Desk.len(seg(ℕ1 .. ℕn)) ≝ n
+
+Signature: Desk.isHidden(Segment) holds
+
+Notation: Desk.isHidden(seg(ℕ0 .. ℕn)) holds where:
+- ascii(ℕ0) ≡ "."
+
+Signature: Desk.isZip(Segment) holds
+
+Notation: Desk.isZip(seg(ℕ1 .. ℕn 46 122 105 112)) holds
+
+Signature: Desk.isZipOf(Segment,Segment') holds
+
+Notation: Desk.isZipOf(seg(ℕ1 .. ℕn 46 122 105 112),seg(ℕ1 .. ℕn)) holds
+
+Signature: Desk.folderNameOk(Segment) holds
+
+Notation: Desk.folderNameOk(Segment) holds where:
+- Desk.text(Segment) ≡ [_SegmentBase]
+
+Signature: Desk.fileNameOk(Segment) holds
+
+Notation: Desk.fileNameOk(Segment) holds where:
+- Desk.text(Segment) ≡ [_SegmentBase "." _TypedOSExtension]
+
+Notation: Desk.fileNameOk(Segment) holds where:
+- Desk.text(Segment) ≡ [_SegmentBase "." _MultiExtension]
+
+Signature: lower(UnicodeC) ≝ UnicodeC'
+
+Signature: lowerText([TypedStr]) ≝ [TypedStr']
+
+Notation: lowerText([UnicodeC1 .. UnicodeCn]) ≝ [UnicodeC'1 .. UnicodeC'n] where:
+- lower(UnicodeC1) ≡ UnicodeC'1
+- ..
+- lower(UnicodeCn) ≡ UnicodeC'n
+
+//The text before the first ".", without the spaces at its end.
+Signature: baseName([TypedStr]) ≝ [TypedStr']
+
+Notation: baseName([TypedStr]) ≝ [TypedStr] where:
+- not([TypedStr] = [_TypedStr "." _TypedStr])
+- not([TypedStr] = [_TypedStr " "])
+
+Notation: baseName([TypedStr " "]) ≝ [TypedStr'] where:
+- not([TypedStr] = [_TypedStr "." _TypedStr])
+- baseName([TypedStr]) ≡ [TypedStr']
+
+Notation: baseName([TypedStr "." TypedStr']) ≝ [TypedStr''] where:
+- not([TypedStr] = [_TypedStr "." _TypedStr])
+- baseName([TypedStr]) ≡ [TypedStr'']
+
+Signature: forbidden([TypedStr]) holds
+
+Notation: forbidden([TypedStr "."]) holds
+
+Notation: forbidden([TypedStr " "]) holds
+
+Notation: forbidden([TypedStr UnicodeC TypedStr']) holds where: //and the double quote
+- UnicodeC ∈ {"<",">",":","/","\","|","?","*"} holds
+
+Notation: forbidden([TypedStr]) holds where:
+- baseName([TypedStr]) ≡ [TypedStr']
+- lowerText([TypedStr']) ≡ [_ReservedName]
+
+Notation: forbidden([TypedStr]) holds where:
+- baseName([TypedStr]) ≡ [TypedStr']
+- lowerText([TypedStr']) ≡ ["c" "o" "n" "i" "n" "$"]
+
+Notation: forbidden([TypedStr]) holds where:
+- baseName([TypedStr]) ≡ [TypedStr']
+- lowerText([TypedStr']) ≡ ["c" "o" "n" "o" "u" "t" "$"]
+
+Signature: Desk.hiddenNameOk(Segment) holds
+
+Notation: Desk.hiddenNameOk(Segment) holds where:
+- Desk.text(Segment) ≡ [TypedStr]
+- not(forbidden([TypedStr]) holds)
+
+Signature: Desk.okTogether(Segment,Segment') holds
+
+Notation: Desk.okTogether(Segment,Segment') holds where:
+- not(Desk.text(Segment) ≡ [_TypedStr])
+
+Notation: Desk.okTogether(Segment,Segment') holds where:
+- not(Desk.text(Segment') ≡ [_TypedStr])
+
+Notation: Desk.okTogether(Segment,Segment') holds where:
+- lowerText(Desk.text(Segment)) ≡ [TypedStr]
+- lowerText(Desk.text(Segment')) ≡ [TypedStr']
+- [TypedStr] ≠ [TypedStr']
+
+Signature: Desk.names(DeskNode) ≝ [DeskEntries]
+
+Notation: Desk.names(Id) ≝ [DirEntries] where:
+- Desk = [_Ids ; _Folders Id {DirEntries} _Folders]
+
+Notation: Desk.names(zip(DeskEntries)) ≝ [DeskEntries]
+
+Characters: clash, zipOfFolder
+
+Signature: Desk.wellShaped(DeskPath) holds
+
+Notation: Desk.wellShaped(DeskPath) holds where:
+- Desk.at(DeskPath) ≡ Id
+- not(Desk.isRoot(Id) holds)
+- Desk.names(Id) ≡ [DeskEntry0 .. DeskEntryn]
+- Desk.ok([DeskEntry0 .. DeskEntryn],visible,0,0) holds
+
+Signature: Desk.wellShaped(TaggedText) holds
+
+Notation: Desk.wellShaped(TaggedText) holds where:
+- Desk.deskPath(TaggedText) ≡ DeskPath
+- Desk.wellShaped(DeskPath) holds
+
+Signature: clash(Desk,[DeskEntries]) holds
+
+Notation: clash(Desk,[_DeskEntries (Segment : _DeskNode) _DeskEntries (Segment' : _DeskNode) _DeskEntries]) holds where:
+- not(Desk.okTogether(Segment,Segment') holds)
+
+Signature: zipOfFolder(Desk,[DeskEntries]) holds
+
+Notation: zipOfFolder(Desk,[DeskEntries]) holds where:
+- (Segment : _DeskNode) ∈ [DeskEntries] holds
+- (Segment' : _DeskNode) ∈ [DeskEntries] holds
+- not(Desk.isHidden(Segment) holds)
+- Desk.isZipOf(Segment,Segment') holds
+
+Signature: DeskEntry ∈ [DeskEntries] holds
+
+Notation: DeskEntry ∈ [_DeskEntries DeskEntry _DeskEntries] holds
+
+//The entries are ok, with the length of the path that they are in, and with how many zip files they are inside of.
+Signature: Desk.ok([DeskEntries],Visibility,ℕ,ℕ') holds
+
+Notation: Desk.ok([(Segment1 : DeskNode1) .. (Segmentn : DeskNoden)],Visibility,ℕ,ℕ') holds where:
+- not(clash(Desk,[(Segment1 : DeskNode1) .. (Segmentn : DeskNoden)]) holds)
+- Visibility = hidden or not(zipOfFolder(Desk,[(Segment1 : DeskNode1) .. (Segmentn : DeskNoden)]) holds)
+- Desk.okEntry(Segment1,DeskNode1,Visibility,ℕ + Desk.len(Segment1),ℕ') holds
+- ..
+- Desk.okEntry(Segmentn,DeskNoden,Visibility,ℕ + Desk.len(Segmentn),ℕ') holds
+
+Signature: Desk.okEntry(Segment,DeskNode,Visibility,ℕ,ℕ') holds
+
+Notation: Desk.okEntry(Segment,DeskNode,visible,ℕ,ℕ') holds where:
+- not(Desk.isHidden(Segment) holds)
+- ℕ ≤ 200 holds
+- not(Desk.isRoot(DeskNode) holds)
+- Desk.folderNameOk(Segment) holds
+- Desk.names(DeskNode) ≡ [DeskEntry0 .. DeskEntryn]
+- Desk.ok([DeskEntry0 .. DeskEntryn],visible,ℕ + 1,ℕ') holds
+
+Notation: Desk.okEntry(Segment,File,visible,ℕ,ℕ') holds where:
+- not(Desk.isHidden(Segment) holds)
+- ℕ ≤ 200 holds
+- Desk.fileNameOk(Segment) holds
+- not(Desk.isZip(Segment) holds)
+
+Notation: Desk.okEntry(Segment,File,visible,ℕ,ℕ') holds where:
+- not(Desk.isHidden(Segment) holds)
+- ℕ ≤ 200 holds
+- Desk.fileNameOk(Segment) holds
+- Desk.isZip(Segment) holds
+- ℕ' ≤ 64 holds
+- Desk.zip(File) ≡ Zip
+- Desk.names(Zip) ≡ [DeskEntry0 .. DeskEntryn]
+- Desk.ok([DeskEntry0 .. DeskEntryn],visible,ℕ - 3,ℕ' + 1) holds
+
+Notation: Desk.okEntry(Segment,File,Visibility,ℕ,0) holds where:
+- Visibility = hidden or Desk.isHidden(Segment) holds
+- ℕ ≤ 250 holds
+- Desk.hiddenNameOk(Segment) holds
+
+Notation: Desk.okEntry(Segment,DeskNode,Visibility,ℕ,0) holds where:
+- Visibility = hidden or Desk.isHidden(Segment) holds
+- ℕ ≤ 250 holds
+- not(Desk.isRoot(DeskNode) holds)
+- Desk.hiddenNameOk(Segment) holds
+- Desk.names(DeskNode) ≡ [DeskEntries]
+- Visibility = hidden or [DeskEntries] ≠ []
+- Desk.ok([DeskEntries],hidden,ℕ + 1,0) holds
+
+//The tree of the names of a zip file. It is defined only when every widely used tool reads the same tree from that file,
+//when no name is there twice, when no name is inside the name of a file, and when that file and each content have at most 2147483639 bytes.
+Signature: Desk.zip(File) ≝ Zip

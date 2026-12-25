@@ -1,0 +1,213 @@
+//fearlessManager keeps the list of the fearless projects of one person, compiles them and runs them.
+//This file has the values: the metadata of the projects, their names, and the messages.
+
+Characters: msg, list, map, ↦
+
+NonTerminals: Info, Entry, Entries, Metadata, Project, Projects, Mount, Attenuator, TypeList, Kind
+
+NonTerminals: Path, ProjectName, TypeName, PackageName, OSExtension, Names, Name
+
+//The metadata is an Info, so other programs can read it and write it. A Path is the text that encodes the path of a folder or of a file.
+//A mount gives the project with that name to the programs that ask for data of that type.
+Grammar:
+Info ::= msg(Str) | list(Info1 .. Infon) | map(Entry1 .. Entryn)
+Entry ::= (Str ↦ Info)
+Entries ::= Entry1 .. Entryn
+Metadata ::= list(Project1 .. Projectn)
+Projects ::= Project1 .. Projectn
+Project ::= map(("path" ↦ msg(Path)) ("kind" ↦ msg(Kind)) ("mounts" ↦ Mount) ("attenuators" ↦ Attenuator))
+Kind ::= "idle" | "code" | "data"
+Mount ::= map((TypeName1 ↦ msg(ProjectName1)) .. (TypeNamen ↦ msg(ProjectNamen)))
+Attenuator ::= map((TypeName1 ↦ TypeList1) .. (TypeNamen ↦ TypeListn))
+TypeList ::= list(msg(TypeName1) .. msg(TypeNamen))
+Path ::= Str
+Name ::= (Path ↦ ProjectName)
+Names ::= {Name1 ,.., Namen}
+
+Characters: repeatedKey, repeatedPath, repeatedName, .path, .get, hasKey, .paths
+
+Signature: repeatedKey(Entries) holds
+
+Notation: repeatedKey(Entries (Str ↦ Info) Entries' (Str ↦ Info') Entries'') holds
+
+Signature: repeatedPath(Projects) holds
+
+Notation: repeatedPath(Projects Project Projects' Project' Projects'') holds where:
+- Project.path ≡ Path
+- Project'.path ≡ Path
+
+Signature: repeatedName(Set) holds
+
+Notation: repeatedName(Set) holds where:
+- (Path ↦ ProjectName) ∈ Set holds
+- (Path' ↦ ProjectName') ∈ Set holds
+- (Path ↦ ProjectName) ≠ (Path' ↦ ProjectName')
+- Path = Path' or ProjectName = ProjectName'
+
+Well formedness:
+in Info ::= map(Entry1 .. Entryn) : not(repeatedKey(Entry1 .. Entryn) holds)
+in Metadata ::= list(Project1 .. Projectn) : not(repeatedPath(Project1 .. Projectn) holds)
+in Mount ::= map((TypeName1 ↦ msg(ProjectName1)) .. (TypeNamen ↦ msg(ProjectNamen))) : not(repeatedKey((TypeName1 ↦ msg(ProjectName1)) .. (TypeNamen ↦ msg(ProjectNamen))) holds)
+in Attenuator ::= map((TypeName1 ↦ TypeList1) .. (TypeNamen ↦ TypeListn)) : not(repeatedKey((TypeName1 ↦ TypeList1) .. (TypeNamen ↦ TypeListn)) holds)
+in Names ::= {Name1 ,.., Namen} : not(repeatedName({Name1 ,.., Namen}) holds)
+
+Signature: Project.path ≝ Path
+
+Notation: map(("path" ↦ msg(Path)) Entries).path ≝ Path
+
+Signature: Metadata.get(Path) ≝ Project
+
+Notation: list(Projects Project Projects').get(Path) ≝ Project where:
+- Project.path ≡ Path
+
+Signature: Path ∈ Metadata.paths holds
+
+Notation: Path ∈ list(Projects Project Projects').paths holds where:
+- Project.path ≡ Path
+
+//The entries of a map
+
+Characters: ←, -=
+
+Signature: hasKey(Info,Str) holds
+
+Notation: hasKey(map(Entries (Str ↦ Info) Entries'),Str) holds
+
+Signature: Info[Str←Info'] ≝ Info''
+
+Notation: map(Entries (Str ↦ Info) Entries')[Str←Info'] ≝ map(Entries (Str ↦ Info') Entries')
+
+Notation: map(Entries)[Str←Info] ≝ map(Entries (Str ↦ Info)) where:
+- not(hasKey(map(Entries),Str) holds)
+
+Signature: Info[-=Str] ≝ Info'
+
+Notation: map(Entries (Str ↦ Info) Entries')[-=Str] ≝ map(Entries Entries')
+
+Notation: map(Entries)[-=Str] ≝ map(Entries) where:
+- not(hasKey(map(Entries),Str) holds)
+
+//The edits of the metadata
+
+NonTerminals: Edit
+
+Characters: register, forget, kind, mount, unmount, attenuate, replace
+
+Grammar:
+Edit ::= register(Path) | forget(Path) | kind(Path,Kind) | mount(Path,TypeName,ProjectName) | unmount(Path,TypeName) \
+  | attenuate(Path,TypeName,TypeList) | replace(Metadata)
+
+Signature: Metadata[Edit] ≝ Metadata'
+
+Notation: Metadata[replace(Metadata')] ≝ Metadata'
+
+Notation: Metadata[register(Path)] ≝ Metadata where:
+- Path ∈ Metadata.paths holds
+
+Notation: list(Projects)[register(Path)] ≝ list(Projects Project) where:
+- not(Path ∈ list(Projects).paths holds)
+- Project = map(("path" ↦ msg(Path)) ("kind" ↦ msg("idle")) ("mounts" ↦ map()) ("attenuators" ↦ map()))
+
+Notation: list(Projects Project Projects')[forget(Path)] ≝ list(Projects Projects') where:
+- Project.path ≡ Path
+
+Notation: list(Projects Project Projects')[kind(Path,Kind)] ≝ list(Projects Project["kind"←msg(Kind)] Projects') where:
+- Project.path ≡ Path
+
+Notation: list(Projects Project Projects')[mount(Path,TypeName,ProjectName)] ≝ list(Projects Project["mounts"←Mount[TypeName←msg(ProjectName)]] Projects') where:
+- Project = map(("path" ↦ msg(Path)) _Entry ("mounts" ↦ Mount) _Entry)
+
+Notation: list(Projects Project Projects')[unmount(Path,TypeName)] ≝ list(Projects Project["mounts"←Mount[-=TypeName]] Projects') where:
+- Project = map(("path" ↦ msg(Path)) _Entry ("mounts" ↦ Mount) _Entry)
+
+Notation: list(Projects Project Projects')[attenuate(Path,TypeName,TypeList)] ≝ list(Projects Project["attenuators"←Attenuator[TypeName←TypeList]] Projects') where:
+- Project = map(("path" ↦ msg(Path)) _Entry _Entry ("attenuators" ↦ Attenuator))
+- TypeList ≠ list()
+
+Notation: list(Projects Project Projects')[attenuate(Path,TypeName,list())] ≝ list(Projects Project["attenuators"←Attenuator[-=TypeName]] Projects') where:
+- Project = map(("path" ↦ msg(Path)) _Entry _Entry ("attenuators" ↦ Attenuator))
+
+Characters: edits
+
+Signature: Edit edits Path holds
+
+Notation: register(Path) edits Path holds
+
+Notation: forget(Path) edits Path holds
+
+Notation: kind(Path,Kind) edits Path holds
+
+Notation: mount(Path,TypeName,ProjectName) edits Path holds
+
+Notation: unmount(Path,TypeName) edits Path holds
+
+Notation: attenuate(Path,TypeName,TypeList) edits Path holds
+
+Story: //an edit of one project leaves the others as they are
+A fact Edit edits Path holds
+A fact Path ≠ Path'
+A fact Metadata[Edit] ≡ Metadata'
+A fact Metadata.get(Path') ≡ Project
+B require Metadata'.get(Path') ≡ Project
+
+Story:
+A fact Metadata[register(Path)] ≡ Metadata'
+B require Path ∈ Metadata'.paths holds
+B require Metadata'[register(Path)] ≡ Metadata'
+
+Story:
+A fact not(Path ∈ Metadata.paths holds)
+A fact Metadata[register(Path)] ≡ Metadata'
+B require Metadata'[forget(Path)] ≡ Metadata
+
+Story:
+A fact Metadata[kind(Path,Kind)] ≡ Metadata'
+A fact Metadata'.get(Path) ≡ map(_Entry ("kind" ↦ msg(Kind')) _Entry _Entry)
+B require Kind = Kind'
+
+Story: //the last mount wins
+A fact Metadata[mount(Path,TypeName,ProjectName)] ≡ Metadata'
+A fact Metadata'[mount(Path,TypeName,ProjectName')] ≡ Metadata''
+B require Metadata[mount(Path,TypeName,ProjectName')] ≡ Metadata''
+
+Story:
+A fact Metadata[mount(Path,TypeName,ProjectName)] ≡ Metadata'
+B require Metadata'[unmount(Path,TypeName)] ≡ Metadata[unmount(Path,TypeName)]
+
+Story:
+A fact Metadata[attenuate(Path,TypeName,TypeList)] ≡ Metadata'
+B require Metadata'[attenuate(Path,TypeName,list())] ≡ Metadata[attenuate(Path,TypeName,list())]
+
+Story:
+A fact Project = map(("path" ↦ msg("p")) ("kind" ↦ msg("code")) ("mounts" ↦ map()) ("attenuators" ↦ map()))
+A fact Project' = map(("path" ↦ msg("p")) ("kind" ↦ msg("code")) ("mounts" ↦ map(("a.B" ↦ msg("d")))) ("attenuators" ↦ map()))
+A fact Project'' = map(("path" ↦ msg("p")) ("kind" ↦ msg("code")) ("mounts" ↦ map()) ("attenuators" ↦ map(("a.B" ↦ list(msg("a.C"))))))
+B require list(Project)[mount("p","a.B","d")] ≡ list(Project')
+B require list(Project')[unmount("p","a.B")] ≡ list(Project)
+B require list(Project)[attenuate("p","a.B",list(msg("a.C")))] ≡ list(Project'')
+B require list(Project'')[attenuate("p","a.B",list())] ≡ list(Project)
+
+//The messages
+
+NonTerminals: Target, InputFile, Message, Job, Running
+
+Characters: name, full, noFile, editMetadata, metadata, names, run, openers, extensions, compile, packages, packageInfo
+
+Characters: deleteCache, terminate, follow, changes, refreshCache, quit, .targets, info
+
+//The text of a message is one word for each part: "Kind Name(foo) data".
+Grammar:
+Target ::= name(ProjectName) | full(ProjectName,Path)
+InputFile ::= noFile | Path
+Message ::= editMetadata(Info) | editMetadata(info(Path)) | register(Path) | forget(Target) | forget(Path) | kind(Target,Kind) \
+  | mount(Target,TypeName,Target') | unmount(Target,TypeName) | attenuate(Target,TypeName,TypeList) \
+  | metadata | names | packages(Target) | packageInfo(Target,PackageName) | openers(Path) | extensions \
+  | compile(Target) | run(Target,TypeName,InputFile) | terminate(Target) | terminate(Path) | deleteCache(Target) \
+  | follow(Target) | changes | refreshCache | quit
+Job ::= compile | run(TypeName,InputFile)
+Running ::= {(Path1 ↦ Job1) ,.., (Pathn ↦ Jobn)}
+
+Signature: Target ∈ Message.targets holds
+
+Notation: Target ∈ Message.targets holds where:
+- Message = Character1 .. Charactern Target Character'1 .. Character'm

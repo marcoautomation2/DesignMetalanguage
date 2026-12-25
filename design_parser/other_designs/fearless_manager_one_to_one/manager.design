@@ -1,0 +1,586 @@
+//The state of fearlessManager, and the operations that change it.
+
+Modules: fearlessManager, managerFolder, os, frontend
+
+NonTerminals: Error, Queue, Told, Content, Answer, Claim, Claims, ClaimsOfAll, IconLine, IconLines, Opener, Openers
+
+Characters: argumentsAreNotOneMessage, nameNotAssociatedWithPath, nameNotAssociatedWithAnyRegisteredProject
+
+Characters: pathNotAssociatedWithAnyRegisteredProject, noInfoInFileAtPath, newMetadataIsNotValid, noFearlessProjectAtPath
+
+Characters: projectSameOrInsideOtherProject, folderTimeDoesNotChangeAtPath, projectIsBusy, projectIsNotBusy
+
+Characters: mountedProjectIsNotOfKindData, packageHasNoInfoFile, infoFileIsNotValid, noExtensionIsFree
+
+Characters: projectDoesNotCompile, projectCanNotRun, managerNotStarted, managerIsQuitting
+
+Characters: applied, refused, compileError, output, started, terminated, changed
+
+Grammar:
+Error ::= argumentsAreNotOneMessage | nameNotAssociatedWithPath | nameNotAssociatedWithAnyRegisteredProject \
+  | pathNotAssociatedWithAnyRegisteredProject | noInfoInFileAtPath | newMetadataIsNotValid | noFearlessProjectAtPath \
+  | projectSameOrInsideOtherProject | folderTimeDoesNotChangeAtPath | projectIsBusy | projectIsNotBusy \
+  | mountedProjectIsNotOfKindData | packageHasNoInfoFile | infoFileIsNotValid | noExtensionIsFree \
+  | projectDoesNotCompile | projectCanNotRun | managerNotStarted | managerIsQuitting
+Queue ::= [Message1 .. Messagen]
+Told ::= (ProjectsInfo,Names)
+Claim ::= (TypeName,OSExtension,Path) //a main, an extension that it opens, and the file with the icon
+Claims ::= {Claim1 ,.., Claimn}
+ClaimsOfAll ::= (Project1 ↦ Claims1) .. (Projectn ↦ Claimsn)
+IconLine ::= (OSExtension ↦ Path)
+IconLines ::= [IconLine1 .. IconLinen]
+Opener ::= (Path,Message)
+Openers ::= {Opener1 ,.., Openern}
+Answer ::= applied | applied(Info) | applied(Content) | refused(Error) | compileError(Str) | output(Str) \
+  | started(LongLivedMessage) | terminated | changed
+
+//The state, held in memory
+
+Characters: .projectsInfo, $projectsInfo, $names, .queue, $queue, .followers, $followers, .told, $told, .longLived, $longLived
+
+Todo: fearlessManager.projectsInfo returns ProjectsInfo
+
+Todo: fearlessManager$projectsInfo ← ProjectsInfo
+
+Todo: fearlessManager.names returns Names
+
+Todo: fearlessManager$names ← Names
+
+Todo: fearlessManager.queue returns Queue
+
+Todo: fearlessManager$queue ← Queue
+
+Todo: fearlessManager.followers returns Queue
+
+Todo: fearlessManager$followers ← Queue
+
+Todo: fearlessManager.told returns Told
+
+Todo: fearlessManager$told ← Told
+
+Todo: fearlessManager.longLived returns LongLivedMap //the child process of each of them runs
+
+Todo: fearlessManager$longLived ← LongLivedMap
+
+Story:
+A action fearlessManager$projectsInfo ← ProjectsInfo
+B after fearlessManager.projectsInfo returns ProjectsInfo
+
+Story:
+A action fearlessManager$names ← Names
+B after fearlessManager.names returns Names
+
+Story:
+A action fearlessManager$queue ← Queue
+B after fearlessManager.queue returns Queue
+
+Story:
+A action fearlessManager$followers ← Queue
+B after fearlessManager.followers returns Queue
+
+Story:
+A action fearlessManager$told ← Told
+B after fearlessManager.told returns Told
+
+Story:
+A action fearlessManager$longLived ← LongLivedMap
+B after fearlessManager.longLived returns LongLivedMap
+
+//The other designs
+
+Characters: .currentDesk, .folderTimeChangesAt, $claims, $assetFile, $iconLines, $packagesInfo, $infoFile, .infoBase
+
+Characters: $readInfo, $saveProjectsInfo, $removeOut, $compile, $checkCanRun, $takeLocks, $openFile, $answer
+
+Todo: os.currentDesk returns Desk
+
+Todo: os.folderTimeChangesAt(TaggedText) //a new file in a folder inside that path changes the modification time of that folder
+
+Todo: frontend$claims(Project) returns Claims
+
+Todo: frontend$claims(Project) throws infoFileIsNotValid
+
+Todo: fearlessManager$iconLines returns IconLines //one for each claim of the package "base" and of each project of kind "code"
+
+Todo: fearlessManager$assetFile(TypeName) returns Path //the file with an asset of the package "base"
+
+Todo: os$packagesInfo(Project) returns Info
+
+Todo: os$infoFile(Project,PackageName) returns Content
+
+Todo: fearlessManager.infoBase returns Content
+
+Todo: os$readInfo(Path) returns Info
+
+Todo: fearlessManager$saveProjectsInfo(ProjectsInfo)
+
+Todo: os$removeOut(TaggedText) //the folder .fearless_out of the project at that path
+
+Todo: os$compile(Project) returns done
+
+Todo: os$compile(Project) throws projectDoesNotCompile
+
+Todo: os$checkCanRun(Project,TypeName) returns done
+
+Todo: os$checkCanRun(Project,TypeName) throws projectCanNotRun
+
+Todo: os$takeLocks(Mount) //the locks of the mounted projects, until the operation that takes them ends
+
+Todo: os$openFile(Path,TypeName,Path') //the running main gets one more input file
+
+Todo: fearlessManager$answer(Message,Answer)
+
+//The name of a project is the name of the file with extension .fearless in its folder.
+
+Characters: .projectName, .projectNames, .namesAfterEdit, .nameIsCurrent, .insideAnother, .sameOrInside, sharedName
+
+Signature: Desk.projectName(TaggedText) ≝ ProjectName
+
+Signature: Desk.sameOrInside(TaggedText,TaggedText') holds
+
+Signature: sharedName(Desk,ProjectsInfo,TaggedText) holds
+
+Notation: sharedName(Desk,ProjectsInfo,TaggedText) holds where:
+- TaggedText' ∈ ProjectsInfo.paths holds
+- TaggedText ≠ TaggedText'
+- Desk.projectName(TaggedText) ≡ Desk.projectName(TaggedText')
+
+Signature: Name ∈ Desk.projectNames(ProjectsInfo) holds
+
+Notation: (TaggedText ↦ ProjectName) ∈ Desk.projectNames(ProjectsInfo) holds where:
+- TaggedText ∈ ProjectsInfo.paths holds
+- Desk.projectName(TaggedText) ≡ ProjectName
+- not(sharedName(Desk,ProjectsInfo,TaggedText) holds)
+
+Signature: Name ∈ Desk.namesAfterEdit(Names,ProjectsInfo,ProjectsInfo') holds
+
+Notation: (TaggedText ↦ ProjectName) ∈ Desk.namesAfterEdit(Names,ProjectsInfo,ProjectsInfo') holds where:
+- TaggedText ∈ ProjectsInfo'.paths holds
+- (TaggedText ↦ ProjectName) ∈ Names holds
+
+Notation: (TaggedText ↦ ProjectName) ∈ Desk.namesAfterEdit(Names,ProjectsInfo,ProjectsInfo') holds where:
+- TaggedText ∈ ProjectsInfo'.paths holds
+- not(TaggedText ∈ ProjectsInfo.paths holds)
+- Desk.projectName(TaggedText) ≡ ProjectName
+
+Signature: Desk.nameIsCurrent(Names,ProjectName,Path) holds
+
+Notation: Desk.nameIsCurrent(Names,ProjectName,Path) holds where:
+- Desk.projectName(Path.taggedText) ≡ ProjectName
+- Names.filePath(ProjectName) ≡ Path
+
+Signature: Desk.insideAnother(TaggedText,ProjectsInfo) holds
+
+Notation: Desk.insideAnother(TaggedText,ProjectsInfo) holds where:
+- TaggedText' ∈ ProjectsInfo.paths holds
+- TaggedText ≠ TaggedText'
+- Desk.sameOrInside(TaggedText,TaggedText') holds or Desk.sameOrInside(TaggedText',TaggedText) holds
+
+//The edit of the metadata
+
+Characters: .newPaths
+
+Signature: TaggedText ∈ ProjectsInfo.newPaths(ProjectsInfo') holds
+
+Notation: TaggedText ∈ ProjectsInfo.newPaths(ProjectsInfo') holds where:
+- TaggedText ∈ ProjectsInfo.paths holds
+- not(TaggedText ∈ ProjectsInfo'.paths holds)
+
+Characters: $checkNew, $checkAllNew, $editMetadata, $checkTarget
+
+Define fearlessManager$checkNew(TaggedText,Names,ProjectsInfo) throws noFearlessProjectAtPath:
+A fact not((TaggedText ↦ _ProjectName) ∈ Names holds)
+
+Define fearlessManager$checkNew(TaggedText,Names,ProjectsInfo) throws noFearlessProjectAtPath:
+A fact os.currentDesk returns Desk
+A fact (TaggedText ↦ _ProjectName) ∈ Names holds
+A fact not(Desk.at(TaggedText) ≡ _Element)
+
+Define fearlessManager$checkNew(TaggedText,Names,ProjectsInfo) throws projectSameOrInsideOtherProject:
+A fact os.currentDesk returns Desk
+A fact (TaggedText ↦ _ProjectName) ∈ Names holds
+A fact Desk.at(TaggedText) ≡ _Element
+A fact Desk.insideAnother(TaggedText,ProjectsInfo) holds
+
+Define fearlessManager$checkNew(TaggedText,Names,ProjectsInfo) throws folderTimeDoesNotChangeAtPath:
+A fact os.currentDesk returns Desk
+A fact (TaggedText ↦ _ProjectName) ∈ Names holds
+A fact Desk.at(TaggedText) ≡ _Element
+A fact not(Desk.insideAnother(TaggedText,ProjectsInfo) holds)
+A fact not(os.folderTimeChangesAt(TaggedText))
+
+Define fearlessManager$checkNew(TaggedText,Names,ProjectsInfo) returns done:
+A fact os.currentDesk returns Desk
+A fact (TaggedText ↦ _ProjectName) ∈ Names holds
+A fact Desk.at(TaggedText) ≡ _Element
+A fact not(Desk.insideAnother(TaggedText,ProjectsInfo) holds)
+A fact os.folderTimeChangesAt(TaggedText)
+
+Define fearlessManager$checkAllNew([],Names,ProjectsInfo) returns done:
+A fact 0 = 0
+
+Define fearlessManager$checkAllNew([TaggedText TaggedText1 .. TaggedTextn],Names,ProjectsInfo) returns done:
+A action propagate fearlessManager$checkNew(TaggedText,Names,ProjectsInfo) returns done
+B action propagate fearlessManager$checkAllNew([TaggedText1 .. TaggedTextn],Names,ProjectsInfo) returns done
+
+Define fearlessManager$editMetadata(Info) throws newMetadataIsNotValid:
+A fact not(Info = _ProjectsInfo)
+
+Define fearlessManager$editMetadata(ProjectsInfo) returns done:
+A fact os.currentDesk returns Desk
+A fact fearlessManager.names returns Names
+A fact fearlessManager.projectsInfo returns ProjectsInfo'
+A fact Names' ≡ @Desk.namesAfterEdit(Names,ProjectsInfo',ProjectsInfo)
+B action propagate fearlessManager$editMetadata(ProjectsInfo,Names') returns done
+
+Define fearlessManager$editMetadata(ProjectsInfo) throws newMetadataIsNotValid: //two projects have the same name
+A fact os.currentDesk returns Desk
+A fact fearlessManager.names returns Names
+A fact fearlessManager.projectsInfo returns ProjectsInfo'
+A fact not(@Desk.namesAfterEdit(Names,ProjectsInfo',ProjectsInfo) ≡ _Names)
+A fact fearlessManager.queue returns [Messages]
+B action fearlessManager$queue ← [refreshCache Messages]
+
+Define fearlessManager$editMetadata(ProjectsInfo,Names) throws projectIsBusy:
+A fact fearlessManager.longLived returns LongLivedMap
+A fact fearlessManager.names returns Names'
+A fact fearlessManager.projectsInfo returns ProjectsInfo'
+A fact _Path ∈ LongLivedMap.changedRun(ProjectsInfo',ProjectsInfo,Names') holds
+
+Define fearlessManager$editMetadata(ProjectsInfo,Names) returns done:
+A fact fearlessManager.longLived returns LongLivedMap
+A fact fearlessManager.names returns Names'
+A fact fearlessManager.projectsInfo returns ProjectsInfo'
+A fact @LongLivedMap.changedRun(ProjectsInfo',ProjectsInfo,Names') ≡ {}
+A fact {TaggedText1 ,.., TaggedTextn} ≡ @ProjectsInfo.newPaths(ProjectsInfo')
+B action propagate fearlessManager$checkAllNew([TaggedText1 .. TaggedTextn],Names,ProjectsInfo) returns done
+C action fearlessManager$names ← Names
+D action fearlessManager$projectsInfo ← ProjectsInfo
+E action fearlessManager$saveProjectsInfo(ProjectsInfo)
+
+//The path of a target is the path of a registered project, with that name.
+
+Define fearlessManager$checkTarget(full(ProjectName,Path)) throws pathNotAssociatedWithAnyRegisteredProject:
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact not(ProjectsInfo.get(Path) ≡ _Project)
+
+Define fearlessManager$checkTarget(full(ProjectName,Path)) returns done:
+A fact os.currentDesk returns Desk
+A fact fearlessManager.names returns Names
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact ProjectsInfo.get(Path) ≡ _Project
+A fact Desk.nameIsCurrent(Names,ProjectName,Path) holds
+
+Define fearlessManager$checkTarget(full(ProjectName,Path)) throws nameNotAssociatedWithPath:
+A fact os.currentDesk returns Desk
+A fact fearlessManager.names returns Names
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact ProjectsInfo.get(Path) ≡ _Project
+A fact not(Desk.nameIsCurrent(Names,ProjectName,Path) holds)
+A fact fearlessManager.queue returns [Messages]
+B action fearlessManager$queue ← [refreshCache Messages]
+
+//The extensions
+
+Characters: .code, .extensions, .claimed, .openers, .iconOf, $claimedExtensions, $openers, $iconFile, $packages, $packageInfo
+
+Signature: Project ∈ ProjectsInfo.code holds
+
+Notation: Project ∈ ProjectsInfo.code holds where:
+- ProjectsInfo = list(_Projects Project _Projects)
+- Project.kind ≡ "code"
+
+Signature: OSExtension ∈ [ClaimsOfAll].extensions holds
+
+Notation: OSExtension ∈ [_ClaimsOfAll (_Project ↦ Claims) _ClaimsOfAll].extensions holds where:
+- (_TypeName,OSExtension,_Path) ∈ Claims holds
+
+Signature: OSExtension ∈ [ClaimsOfAll].claimed holds
+
+Notation: OSExtension ∈ [ClaimsOfAll].claimed holds where:
+- OSExtension ∈ [ClaimsOfAll].extensions holds
+- not(typed(OSExtension) ≡ [_FearlessExtension])
+
+Signature: Opener ∈ [ClaimsOfAll].openers(Names,Path) holds
+
+Notation: (Path',run(full(ProjectName,Path''),TypeName,Path)) ∈ [_ClaimsOfAll (Project ↦ Claims) _ClaimsOfAll].openers(Names,Path) holds where:
+- Project.path ≡ TaggedText
+- (TaggedText ↦ ProjectName) ∈ Names holds
+- Path''.taggedText ≡ TaggedText
+- (TypeName,OSExtension,Path') ∈ Claims holds
+- Path.extension ≡ OSExtension
+
+Define fearlessManager$claimedExtensions returns OSExtensions:
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact {Project1 ,.., Projectn} ≡ @ProjectsInfo.code
+A fact frontend$claims(Project1) returns Claims1
+A ..
+A fact frontend$claims(Projectn) returns Claimsn
+A fact OSExtensions ≡ @[(Project1 ↦ Claims1) .. (Projectn ↦ Claimsn)].claimed
+
+Define fearlessManager$claimedExtensions throws Error:
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact Project ∈ ProjectsInfo.code holds
+A fact frontend$claims(Project) throws Error
+
+Define fearlessManager$openers(Path) throws Error:
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact Project ∈ ProjectsInfo.code holds
+A fact frontend$claims(Project) throws Error
+
+Define fearlessManager$openers(Path) returns Openers:
+A fact fearlessManager.names returns Names
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact {Project1 ,.., Projectn} ≡ @ProjectsInfo.code
+A fact frontend$claims(Project1) returns Claims1
+A ..
+A fact frontend$claims(Projectn) returns Claimsn
+A fact Openers ≡ @[(Project1 ↦ Claims1) .. (Projectn ↦ Claimsn)].openers(Names,Path)
+
+//The icon of the only line with that extension.
+Signature: IconLines.iconOf(OSExtension) ≝ Path
+
+Notation: [IconLine1 .. IconLinen (OSExtension ↦ Path) IconLine'1 .. IconLine'm].iconOf(OSExtension) ≝ Path where:
+- (OSExtension ↦ _Path) ∉ {IconLine1 ,.., IconLinen} holds
+- (OSExtension ↦ _Path) ∉ {IconLine'1 ,.., IconLine'm} holds
+
+Define fearlessManager$iconFile(OSExtension) returns Path:
+A action propagate fearlessManager$iconLines returns IconLines
+B fact IconLines.iconOf(OSExtension) ≡ Path
+
+Define fearlessManager$iconFile(OSExtension) returns Path:
+A action propagate fearlessManager$iconLines returns IconLines
+B fact not(IconLines.iconOf(OSExtension) ≡ _Path)
+C action propagate fearlessManager$assetFile("base.IconsConflict") returns Path
+
+//The packages
+
+Define fearlessManager$packages(ProjectName,Path) returns Info:
+A action propagate fearlessManager$checkTarget(full(ProjectName,Path)) returns done
+B fact fearlessManager.projectsInfo returns ProjectsInfo
+B fact ProjectsInfo.get(Path) ≡ Project
+C action propagate os$packagesInfo(Project) returns Info
+
+Define fearlessManager$packageInfo(ProjectName,Path,"base") returns Content:
+A action propagate fearlessManager$checkTarget(full(ProjectName,Path)) returns done
+B fact fearlessManager.infoBase returns Content
+
+Define fearlessManager$packageInfo(ProjectName,Path,PackageName) returns Content:
+A fact PackageName ≠ "base"
+B action propagate fearlessManager$checkTarget(full(ProjectName,Path)) returns done
+C fact fearlessManager.projectsInfo returns ProjectsInfo
+C fact ProjectsInfo.get(Path) ≡ Project
+D action propagate[packageHasNoInfoFile] os$infoFile(Project,PackageName) returns Content
+
+//A message that needs delegation becomes another message.
+
+Characters: $delegate
+
+Define fearlessManager$delegate(editMetadata(Path)) returns editMetadata(Info):
+A action propagate[noInfoInFileAtPath] os$readInfo(Path) returns Info
+
+Define fearlessManager$delegate(Message) returns Message':
+A fact name(ProjectName) ∈ Message.targets holds
+A fact fearlessManager.names returns Names
+A fact Names.filePath(ProjectName) ≡ Path
+A fact Message[name(ProjectName)←full(ProjectName,Path)] ≡ Message'
+
+Define fearlessManager$delegate(Message) throws nameNotAssociatedWithAnyRegisteredProject:
+A fact name(ProjectName) ∈ Message.targets holds
+A fact fearlessManager.names returns Names
+A fact not(Names.filePath(ProjectName) ≡ _Path)
+A fact fearlessManager.queue returns [Messages]
+B action fearlessManager$queue ← [refreshCache Messages]
+
+Define fearlessManager$delegate(register(Path)) returns editMetadata(ProjectsInfo):
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact Path.taggedText ≡ TaggedText
+A fact TaggedText ∈ ProjectsInfo.paths holds
+
+Define fearlessManager$delegate(register(Path)) returns editMetadata(list(Projects Project)):
+A fact fearlessManager.projectsInfo returns list(Projects)
+A fact Path.taggedText ≡ TaggedText
+A fact not(TaggedText ∈ list(Projects).paths holds)
+A fact Project = map(("path" ↦ msg(TaggedText)) ("kind" ↦ msg("idle")) ("mounts" ↦ map()) ("attenuators" ↦ map()))
+
+Define fearlessManager$delegate(forget(Path)) returns editMetadata(list(Projects Projects')):
+A fact fearlessManager.projectsInfo returns list(Projects Project Projects')
+A fact list(Projects Project Projects').get(Path) ≡ Project
+
+Define fearlessManager$delegate(forget(Path)) throws pathNotAssociatedWithAnyRegisteredProject:
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact not(ProjectsInfo.get(Path) ≡ _Project)
+
+Define fearlessManager$delegate(forget(full(ProjectName,Path))) returns forget(Path):
+A action propagate fearlessManager$checkTarget(full(ProjectName,Path)) returns done
+
+Define fearlessManager$delegate(kind(full(ProjectName,Path),Kind)) returns editMetadata(list(Projects Project' Projects')):
+A action propagate fearlessManager$checkTarget(full(ProjectName,Path)) returns done
+B fact fearlessManager.projectsInfo returns list(Projects Project Projects')
+B fact list(Projects Project Projects').get(Path) ≡ Project
+B fact Project["kind"←msg(Kind)] ≡ Project'
+
+Define fearlessManager$delegate(mount(full(ProjectName,Path),TypeName,full(ProjectName',Path'))) returns editMetadata(list(Projects Project' Projects')):
+A action propagate fearlessManager$checkTarget(full(ProjectName,Path)) returns done
+B action propagate fearlessManager$checkTarget(full(ProjectName',Path')) returns done
+C fact fearlessManager.projectsInfo returns list(Projects Project Projects')
+C fact list(Projects Project Projects').get(Path) ≡ Project
+C fact Project["mounts"←Project.mounts[TypeName←msg(ProjectName')]] ≡ Project'
+
+Define fearlessManager$delegate(unmount(full(ProjectName,Path),TypeName)) returns editMetadata(list(Projects Project' Projects')):
+A action propagate fearlessManager$checkTarget(full(ProjectName,Path)) returns done
+B fact fearlessManager.projectsInfo returns list(Projects Project Projects')
+B fact list(Projects Project Projects').get(Path) ≡ Project
+B fact Project["mounts"←Project.mounts[-=TypeName]] ≡ Project'
+
+Characters: .attenuators
+
+Signature: Project.attenuators ≝ Attenuator
+
+Notation: map(Entry Entry' Entry'' ("attenuators" ↦ Attenuator)).attenuators ≝ Attenuator
+
+Define fearlessManager$delegate(attenuate(full(ProjectName,Path),TypeName,[TypeName0 .. TypeNamen])) returns editMetadata(list(Projects Project' Projects')):
+A action propagate fearlessManager$checkTarget(full(ProjectName,Path)) returns done
+B fact fearlessManager.projectsInfo returns list(Projects Project Projects')
+B fact list(Projects Project Projects').get(Path) ≡ Project
+B fact Project["attenuators"←Project.attenuators[TypeName←list(msg(TypeName0) .. msg(TypeNamen))]] ≡ Project'
+
+Define fearlessManager$delegate(attenuate(full(ProjectName,Path),TypeName,[])) returns editMetadata(list(Projects Project' Projects')):
+A action propagate fearlessManager$checkTarget(full(ProjectName,Path)) returns done
+B fact fearlessManager.projectsInfo returns list(Projects Project Projects')
+B fact list(Projects Project Projects').get(Path) ≡ Project
+B fact Project["attenuators"←Project.attenuators[-=TypeName]] ≡ Project'
+
+Define fearlessManager$delegate(terminate(full(ProjectName,Path))) returns terminate(Path):
+A action propagate fearlessManager$checkTarget(full(ProjectName,Path)) returns done
+
+//The compilations and the runs
+
+Characters: $checkNotBusy, $deleteCache, $checkMounted, $checkAllMounted, $compileMounted, $compileAllMounted, $endMounting, $dispatch
+
+Define fearlessManager$checkNotBusy(ProjectName,Path) returns done:
+A action propagate fearlessManager$checkTarget(full(ProjectName,Path)) returns done
+B fact fearlessManager.longLived returns LongLivedMap
+B fact not((Path ↦ _LongLivedMessage) ∈ LongLivedMap holds)
+
+Define fearlessManager$checkNotBusy(ProjectName,Path) throws projectIsBusy:
+A action fearlessManager$checkTarget(full(ProjectName,Path)) returns done
+B fact fearlessManager.longLived returns LongLivedMap
+B fact (Path ↦ _LongLivedMessage) ∈ LongLivedMap holds
+
+Define fearlessManager$deleteCache(ProjectName,Path) returns done:
+A action propagate fearlessManager$checkNotBusy(ProjectName,Path) returns done
+B fact fearlessManager.longLived returns LongLivedMap
+B fact fearlessManager.projectsInfo returns ProjectsInfo
+B fact not(ProjectName ∈ LongLivedMap.mountedNames(ProjectsInfo) holds)
+C action os$removeOut(Path.taggedText)
+
+Define fearlessManager$deleteCache(ProjectName,Path) throws projectIsBusy:
+A action fearlessManager$checkNotBusy(ProjectName,Path) returns done
+B fact fearlessManager.longLived returns LongLivedMap
+B fact fearlessManager.projectsInfo returns ProjectsInfo
+B fact ProjectName ∈ LongLivedMap.mountedNames(ProjectsInfo) holds
+
+Define fearlessManager$checkMounted(ProjectName) throws nameNotAssociatedWithAnyRegisteredProject:
+A fact fearlessManager.names returns Names
+A fact not(Names.filePath(ProjectName) ≡ _Path)
+A fact fearlessManager.queue returns [Messages]
+B action fearlessManager$queue ← [refreshCache Messages]
+
+Define fearlessManager$checkMounted(ProjectName) throws mountedProjectIsNotOfKindData:
+A fact fearlessManager.names returns Names
+A fact Names.filePath(ProjectName) ≡ Path
+B action fearlessManager$checkTarget(full(ProjectName,Path)) returns done
+C fact fearlessManager.projectsInfo returns ProjectsInfo
+C fact ProjectsInfo.get(Path) ≡ Project
+C fact not(Project.kind ≡ "data")
+
+Define fearlessManager$checkMounted(ProjectName) throws projectIsBusy:
+A fact fearlessManager.names returns Names
+A fact Names.filePath(ProjectName) ≡ Path
+B action fearlessManager$checkTarget(full(ProjectName,Path)) returns done
+C fact fearlessManager.projectsInfo returns ProjectsInfo
+C fact ProjectsInfo.get(Path) ≡ Project
+C fact Project.kind ≡ "data"
+C fact fearlessManager.longLived returns LongLivedMap
+C fact (Path ↦ _LongLivedMessage) ∈ LongLivedMap holds
+
+Define fearlessManager$checkMounted(ProjectName) returns done:
+A fact fearlessManager.names returns Names
+A fact Names.filePath(ProjectName) ≡ Path
+B action propagate fearlessManager$checkTarget(full(ProjectName,Path)) returns done
+C fact fearlessManager.projectsInfo returns ProjectsInfo
+C fact ProjectsInfo.get(Path) ≡ Project
+C fact Project.kind ≡ "data"
+C fact fearlessManager.longLived returns LongLivedMap
+C fact not((Path ↦ _LongLivedMessage) ∈ LongLivedMap holds)
+
+Define fearlessManager$checkAllMounted([]) returns done:
+A fact 0 = 0
+
+Define fearlessManager$checkAllMounted([ProjectName ProjectName1 .. ProjectNamen]) returns done:
+A action propagate fearlessManager$checkMounted(ProjectName) returns done
+B action propagate fearlessManager$checkAllMounted([ProjectName1 .. ProjectNamen]) returns done
+
+Define fearlessManager$compileMounted(ProjectName) returns done:
+A fact fearlessManager.names returns Names
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact Names.projectOf(ProjectsInfo,ProjectName) ≡ Project
+B action os$compile(Project) returns done
+
+Define fearlessManager$compileMounted(ProjectName) throws Error:
+A fact fearlessManager.names returns Names
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact Names.projectOf(ProjectsInfo,ProjectName) ≡ Project
+B action os$compile(Project) throws Error
+C action fearlessManager$endMounting(ProjectName) returns done
+
+Define fearlessManager$compileAllMounted([]) returns done:
+A fact 0 = 0
+
+Define fearlessManager$compileAllMounted([ProjectName ProjectName1 .. ProjectNamen]) returns done:
+A action propagate fearlessManager$compileMounted(ProjectName) returns done
+B action propagate fearlessManager$compileAllMounted([ProjectName1 .. ProjectNamen]) returns done
+
+Define fearlessManager$endMounting(ProjectName) returns done:
+A fact fearlessManager.longLived returns LongLivedMap
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact {Path1 ,.., Pathn} ≡ @LongLivedMap.runsMounting(ProjectsInfo,ProjectName)
+A fact fearlessManager.queue returns [Messages]
+B action fearlessManager$queue ← [terminate(Path1) .. terminate(Pathn) Messages]
+
+Characters: ∪
+
+Signature: Symbol ∈ Set ∪ Set' holds
+
+Notation: Symbol ∈ Set ∪ Set' holds where:
+- Symbol ∈ Set holds or Symbol ∈ Set' holds
+
+Define fearlessManager$dispatch(compile(full(ProjectName,Path))) returns done:
+A action propagate fearlessManager$checkNotBusy(ProjectName,Path) returns done
+B fact fearlessManager.longLived returns LongLivedMap
+C action fearlessManager$longLived ← @LongLivedMap ∪ {(Path ↦ compile(full(ProjectName,Path)))}
+
+Define fearlessManager$dispatch(run(full(ProjectName,Path),TypeName,noFile)) returns done:
+A fact fearlessManager.longLived returns LongLivedMap
+A fact (Path ↦ run(full(ProjectName,Path),TypeName,_InputFile)) ∈ LongLivedMap holds
+B action propagate fearlessManager$checkTarget(full(ProjectName,Path)) returns done
+
+Define fearlessManager$dispatch(run(full(ProjectName,Path),TypeName,Path')) returns done:
+A fact fearlessManager.longLived returns LongLivedMap
+A fact (Path ↦ run(full(ProjectName,Path),TypeName,_InputFile)) ∈ LongLivedMap holds
+B action propagate fearlessManager$checkTarget(full(ProjectName,Path)) returns done
+C action os$openFile(Path,TypeName,Path')
+
+Define fearlessManager$dispatch(run(full(ProjectName,Path),TypeName,InputFile)) returns done:
+A fact fearlessManager.longLived returns LongLivedMap
+A fact not((Path ↦ run(full(ProjectName,Path),TypeName,_InputFile)) ∈ LongLivedMap holds)
+B action propagate fearlessManager$checkNotBusy(ProjectName,Path) returns done
+C fact fearlessManager.projectsInfo returns ProjectsInfo
+C fact ProjectsInfo.get(Path) ≡ Project
+D action propagate os$checkCanRun(Project,TypeName) returns done
+E fact Project.mounts ≡ map((TypeName1 ↦ msg(ProjectName1)) .. (TypeNamen ↦ msg(ProjectNamen)))
+F action propagate fearlessManager$checkAllMounted([ProjectName1 .. ProjectNamen]) returns done
+G action os$takeLocks(Project.mounts)
+H action propagate fearlessManager$compileAllMounted([ProjectName1 .. ProjectNamen]) returns done
+I action fearlessManager$longLived ← @LongLivedMap ∪ {(Path ↦ run(full(ProjectName,Path),TypeName,InputFile))}

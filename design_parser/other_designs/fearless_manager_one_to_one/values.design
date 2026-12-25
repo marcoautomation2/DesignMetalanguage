@@ -1,0 +1,357 @@
+//fearlessManager is a program. It keeps the list of the fearless projects of one person, compiles them and runs them.
+//This file has the values: names, paths, the metadata of the projects, and the messages.
+
+Characters: msg, list, map, ↦
+
+NonTerminals: Info, Entry, Entries, TypeName, TypeNames, TypedTypeName, TypeBaseName, TypeChar, TypeNameInfo
+
+NonTerminals: Project, Projects, ProjectsInfo, Mount, Attenuator, Kind, ProjectName, TypedProjectName
+
+NonTerminals: LowerLetter, UpperLetter, Digit, DigitPos, HexDigit, HexPair, NameStart, NamePart, LowerOrDigit, EscapedChar
+
+NonTerminals: Path, TypedPath, TaggedText, TypedTaggedText, PackageName, TypedPackageName, Name, Names
+
+NonTerminals: ValidSegment, SegmentBase, OSExtension, OSExtensions, TypedOSExtension, FearlessExtension, MultiExtension, ReservedName
+
+Grammar:
+Info ::= msg(Str) | list(Info1 .. Infon) | map(Entry1 .. Entryn)
+Entry ::= (Str ↦ Info)
+Entries ::= Entry1 .. Entryn
+ProjectsInfo ::= list(Project1 .. Projectn)
+Projects ::= Project1 .. Projectn
+Project ::= map(("path" ↦ msg(TaggedText)) ("kind" ↦ msg(Kind)) ("mounts" ↦ Mount) ("attenuators" ↦ Attenuator))
+Mount ::= map((TypeName1 ↦ msg(ProjectName1)) .. (TypeNamen ↦ msg(ProjectNamen)))
+Attenuator ::= map((TypeName1 ↦ TypeNameInfo1) .. (TypeNamen ↦ TypeNameInfon))
+TypeNameInfo ::= list(msg(TypeName1) .. msg(TypeNamen))
+Kind ::= "idle" | "code" | "data"
+Name ::= (TaggedText ↦ ProjectName)
+Names ::= {Name1 ,.., Namen}
+
+//The names
+
+Grammar:
+LowerLetter ::= "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | "k" | "l" | "m" \
+  | "n" | "o" | "p" | "q" | "r" | "s" | "t" | "u" | "v" | "w" | "x" | "y" | "z"
+UpperLetter ::= "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | "K" | "L" | "M" \
+  | "N" | "O" | "P" | "Q" | "R" | "S" | "T" | "U" | "V" | "W" | "X" | "Y" | "Z"
+DigitPos ::= "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
+Digit ::= "0" | DigitPos
+HexDigit ::= Digit | "A" | "B" | "C" | "D" | "E" | "F"
+HexPair ::= HexDigit HexDigit'
+LowerOrDigit ::= LowerLetter | Digit
+NameStart ::= LowerLetter | "_"
+NamePart ::= LowerOrDigit | "_"
+EscapedChar ::= Digit | UpperLetter | LowerLetter | "+" | "-" | "*" | "/" | "=" | "<" | ">" | "," | "." | ";" | ":" \
+  | "(" | ")" | "[" | "]" | "{" | "}" | "`" | "'" | "!" | "?" | "@" | "#" | "$" | "%" | "^" | "&" | "_" | "|" | "~" \
+  | "\" | " " //and the double quote, that has no string literal
+ProjectName ::= Str
+TypedProjectName ::= NameStart NamePart1 .. NamePartn
+TypeName ::= Str
+TypeNames ::= [TypeName1 .. TypeNamen]
+TypedTypeName ::= TypedPackageName "." TypeBaseName
+TypeBaseName ::= "_" TypeBaseName | TypeBaseName "'" | UpperLetter TypeChar1 .. TypeCharn
+TypeChar ::= NamePart | UpperLetter
+PackageName ::= Str
+TypedPackageName ::= LowerLetter NamePart1 .. NamePartn
+ValidSegment ::= SegmentBase | SegmentBase "." TypedOSExtension | SegmentBase "." MultiExtension
+SegmentBase ::= NameStart NamePart1 .. NamePartn
+OSExtension ::= Str
+OSExtensions ::= {OSExtension1 ,.., OSExtensionn}
+TypedOSExtension ::= LowerOrDigit1 .. LowerOrDigitn
+FearlessExtension ::= "f" "e" "a" "r" "l" "e" "s" "s" \
+  | "f" "a" "p" "p" Digit Digit' Digit'' \
+  | "f" "f" "i" "l" "e" Digit Digit' Digit''
+MultiExtension ::= "c" "s" "s" "." "m" "a" "p" | "d" "." "t" "s" | "d" "." "t" "s" "." "m" "a" "p" | "j" "s" "." "m" "a" "p" \
+  | "m" "i" "n" "." "c" "s" "s" | "m" "i" "n" "." "j" "s" \
+  | "t" "a" "r" "." "b" "z" "2" | "t" "a" "r" "." "g" "z" | "t" "a" "r" "." "l" "z" | "t" "a" "r" "." "l" "z" "4" \
+  | "t" "a" "r" "." "x" "z" | "t" "a" "r" "." "z" "s" "t"
+ReservedName ::= "c" "o" "n" | "p" "r" "n" | "a" "u" "x" | "n" "u" "l" | "c" "o" "m" DigitPos | "l" "p" "t" DigitPos
+
+//A Path and a TaggedText encode the path of a file or of a folder of the desk.
+//A Path is the bytes of that path. A TaggedText is easy to read, and uses the bytes only when that path is not a unicode text.
+//Str:"C:\data\hello" is the TaggedText of C:\data\hello, and Base16:2F782FFF is the TaggedText of /x/ followed by the byte FF.
+
+Grammar:
+Path ::= Str
+TypedPath ::= "B" "a" "s" "e" "1" "6" ":" HexPair0 .. HexPairn
+TaggedText ::= Str
+TypedTaggedText ::= TypedPath \
+  | "S" "t" "r" ":" EscapedChar1 .. EscapedCharn \
+  | "U" "S" "t" "r" ":" EscapedChar1 .. EscapedCharn
+
+Characters: repeatedKey, repeatedPath, repeatedName, .path, .paths, .get, .kind, .mounts
+
+Signature: repeatedKey(Entries) holds
+
+Notation: repeatedKey(Entries (Str ↦ Info) Entries' (Str ↦ Info') Entries'') holds
+
+Signature: repeatedPath(Projects) holds
+
+Notation: repeatedPath(Projects Project Projects' Project' Projects'') holds where:
+- Project.path ≡ TaggedText
+- Project'.path ≡ TaggedText
+
+Signature: repeatedName(Set) holds
+
+Notation: repeatedName(Set) holds where:
+- (TaggedText ↦ ProjectName) ∈ Set holds
+- (TaggedText' ↦ ProjectName') ∈ Set holds
+- (TaggedText ↦ ProjectName) ≠ (TaggedText' ↦ ProjectName')
+- TaggedText = TaggedText' or ProjectName = ProjectName'
+
+Well formedness:
+in Info ::= map(Entry1 .. Entryn) : not(repeatedKey(Entry1 .. Entryn) holds)
+in ProjectsInfo ::= list(Project1 .. Projectn) : not(repeatedPath(Project1 .. Projectn) holds)
+in Names ::= {Name1 ,.., Namen} : not(repeatedName({Name1 ,.., Namen}) holds)
+in ProjectName ::= Str : typed(Str) ≡ [_TypedProjectName]
+in TypedProjectName ::= NameStart NamePart1 .. NamePartn : NameStart NamePart1 .. NamePartn "." "f" "e" "a" "r" "l" "e" "s" "s" = _ValidSegment
+in TypeName ::= Str : typed(Str) ≡ [_TypedTypeName]
+in SegmentBase ::= NameStart NamePart1 .. NamePartn : n ≤ 190 holds
+in SegmentBase ::= NameStart NamePart1 .. NamePartn : not(NameStart NamePart1 .. NamePartn = _ReservedName)
+in OSExtension ::= Str : typed(Str) ≡ [_TypedOSExtension]
+in TypedOSExtension ::= LowerOrDigit1 .. LowerOrDigitn : 1 ≤ n holds
+in TypedOSExtension ::= LowerOrDigit1 .. LowerOrDigitn : n ≤ 16 holds
+in PackageName ::= Str : typed(Str) ≡ [_TypedPackageName]
+in TypedPackageName ::= LowerLetter NamePart1 .. NamePartn : not(LowerLetter NamePart1 .. NamePartn = _ReservedName)
+in Path ::= Str : typed(Str) ≡ [_TypedPath]
+in TaggedText ::= Str : typed(Str) ≡ [_TypedTaggedText]
+
+//The empty Info has three texts.
+Signature: interchangeable(Symbol,Symbol') holds
+
+Notation: interchangeable(msg(""),list()) holds
+
+Notation: interchangeable(list(),map()) holds
+
+//The two encodings of the same path; the desk decides which bytes are a unicode text.
+Characters: .taggedText, .extension
+
+Signature: Path.taggedText ≝ TaggedText
+
+//The text after the last "." of the last segment.
+Signature: Path.extension ≝ OSExtension
+
+Signature: Project.path ≝ TaggedText
+
+Notation: map(("path" ↦ msg(TaggedText)) Entries).path ≝ TaggedText
+
+Signature: Project.kind ≝ Kind
+
+Notation: map(Entry ("kind" ↦ msg(Kind)) Entries).kind ≝ Kind
+
+Signature: Project.mounts ≝ Mount
+
+Notation: map(Entry Entry' ("mounts" ↦ Mount) Entry'').mounts ≝ Mount
+
+Signature: ProjectsInfo.get(Path) ≝ Project
+
+Notation: list(Projects Project Projects').get(Path) ≝ Project where:
+- Project.path ≡ Path.taggedText
+
+Signature: TaggedText ∈ ProjectsInfo.paths holds
+
+Notation: TaggedText ∈ ProjectsInfo.paths holds where:
+- ProjectsInfo = list(_Projects Project _Projects)
+- Project.path ≡ TaggedText
+
+//The entries of a map
+
+Characters: ←, -=, hasKey
+
+Signature: hasKey(Info,Str) holds
+
+Notation: hasKey(map(Entries (Str ↦ Info) Entries'),Str) holds
+
+Signature: Info[Str←Info'] ≝ Info''
+
+Notation: map(Entries (Str ↦ Info) Entries')[Str←Info'] ≝ map(Entries (Str ↦ Info') Entries')
+
+Notation: map(Entries)[Str←Info] ≝ map(Entries (Str ↦ Info)) where:
+- not(hasKey(map(Entries),Str) holds)
+
+Signature: Info[-=Str] ≝ Info'
+
+Notation: map(Entries (Str ↦ Info) Entries')[-=Str] ≝ map(Entries Entries')
+
+Notation: map(Entries)[-=Str] ≝ map(Entries) where:
+- not(hasKey(map(Entries),Str) holds)
+
+//The messages
+
+NonTerminals: Target, InputFile, Message, Messages, LongLivedMessage, LongLivedMap, DirectMessage
+
+Characters: name, full, noFile, editMetadata, metadata, names, register, forget, kind, mount, unmount, attenuate, run
+
+Characters: openers, extensions, compile, packages, packageInfo, deleteCache, terminate, follow, changes, refreshCache, quit
+
+Grammar:
+Target ::= name(ProjectName) | full(ProjectName,Path)
+InputFile ::= noFile | Path
+Message ::= editMetadata(Path) | editMetadata(Info) | metadata | names | register(Path) | forget(Target) | forget(Path) \
+  | kind(Target,Kind) | mount(Target,TypeName,Target') | unmount(Target,TypeName) | attenuate(Target,TypeName,TypeNames) \
+  | run(Target,TypeName,InputFile) | openers(Path) | extensions | compile(Target) | packages(Target) \
+  | packageInfo(Target,PackageName) | deleteCache(Target) | terminate(Target) | terminate(Path) | follow(Target) \
+  | changes | refreshCache | quit
+Messages ::= Message1 .. Messagen
+LongLivedMessage ::= run(full(ProjectName,Path),TypeName,InputFile) | compile(full(ProjectName,Path))
+LongLivedMap ::= {(Path1 ↦ LongLivedMessage1) ,.., (Pathn ↦ LongLivedMessagen)}
+DirectMessage ::= editMetadata(Info) | metadata | names | terminate(Path) | follow(full(ProjectName,Path)) | changes \
+  | deleteCache(full(ProjectName,Path)) | refreshCache | openers(Path) | extensions | packages(full(ProjectName,Path)) \
+  | packageInfo(full(ProjectName,Path),PackageName) | quit
+
+Characters: twice, .needsDelegation, .targets, .filePath, .projectOf, .info, .byBusy, .mountedPaths, .busy, .mountedNames
+
+Signature: twice(Set) holds
+
+Notation: twice(Set) holds where:
+- (Path ↦ LongLivedMessage) ∈ Set holds
+- (Path ↦ LongLivedMessage') ∈ Set holds
+- LongLivedMessage ≠ LongLivedMessage'
+
+Well formedness:
+in LongLivedMap ::= {(Path1 ↦ LongLivedMessage1) ,.., (Pathn ↦ LongLivedMessagen)} : not(twice({(Path1 ↦ LongLivedMessage1) ,.., (Pathn ↦ LongLivedMessagen)}) holds)
+
+Signature: Message.needsDelegation holds
+
+Notation: Message.needsDelegation holds where:
+- not(Message = _DirectMessage)
+- not(Message = _LongLivedMessage)
+
+Signature: Target ∈ Message.targets holds
+
+Notation: Target ∈ Message.targets holds where:
+- Message = Character1 .. Charactern Target Character'1 .. Character'm
+
+//Every Target is replaced by Target'.
+Signature: Message[Target←Target'] ≝ Message'
+
+Notation: mount(Target,TypeName,Target)[Target←Target'] ≝ mount(Target',TypeName,Target')
+
+Notation: Message[Target←Target'] ≝ Message' where:
+- not(Message = mount(Target,_TypeName,Target))
+- Message = Character1 .. Charactern Target Character'1 .. Character'm
+- Message' = Character1 .. Charactern Target' Character'1 .. Character'm
+
+//The names of the projects
+
+Signature: Names.filePath(ProjectName) ≝ Path
+
+Notation: Names.filePath(ProjectName) ≝ Path where:
+- Path.taggedText ≡ TaggedText
+- (TaggedText ↦ ProjectName) ∈ Names holds
+
+Signature: Names.projectOf(ProjectsInfo,ProjectName) ≝ Project
+
+Notation: Names.projectOf(ProjectsInfo,ProjectName) ≝ ProjectsInfo.get(Names.filePath(ProjectName))
+
+Signature: Names.info ≝ Info
+
+Notation: {(TaggedText1 ↦ ProjectName1) ,.., (TaggedTextn ↦ ProjectNamen)}.info ≝ map((ProjectName1 ↦ msg(TaggedText1)) .. (ProjectNamen ↦ msg(TaggedTextn)))
+
+Signature: ProjectName ∈ LongLivedMap.mountedNames(ProjectsInfo) holds
+
+Notation: ProjectName ∈ LongLivedMap.mountedNames(ProjectsInfo) holds where:
+- (Path ↦ run(full(_ProjectName,Path),_TypeName,_InputFile)) ∈ LongLivedMap holds
+- ProjectsInfo.get(Path) ≡ Project
+- Project.mounts ≡ map(_Entries (_TypeName ↦ msg(ProjectName)) _Entries)
+
+Signature: Name ∈ Names.busy(LongLivedMap,ProjectsInfo) holds
+
+Notation: (TaggedText ↦ ProjectName) ∈ Names.busy(LongLivedMap,ProjectsInfo) holds where:
+- (TaggedText ↦ ProjectName) ∈ Names holds
+- Path.taggedText ≡ TaggedText
+- (Path ↦ _LongLivedMessage) ∈ LongLivedMap holds
+
+Notation: (TaggedText ↦ ProjectName) ∈ Names.busy(LongLivedMap,ProjectsInfo) holds where:
+- (TaggedText ↦ ProjectName) ∈ Names holds
+- ProjectName ∈ LongLivedMap.mountedNames(ProjectsInfo) holds
+
+Signature: Names.byBusy(LongLivedMap,ProjectsInfo) ≝ Info
+
+Notation: Names.byBusy(LongLivedMap,ProjectsInfo) ≝ map(("busy" ↦ Names'.info) ("available" ↦ Names''.info)) where:
+- Names' ≡ @Names.busy(LongLivedMap,ProjectsInfo)
+- Names'' ≡ Names ∖ Names'
+
+NonTerminals: MountedPaths
+
+Grammar:
+MountedPaths ::= {(TypeName1 ↦ Path1) ,.., (TypeNamen ↦ Pathn)}
+
+Signature: Names.mountedPaths(Mount) ≝ MountedPaths
+
+Notation: Names.mountedPaths(map((TypeName1 ↦ msg(ProjectName1)) .. (TypeNamen ↦ msg(ProjectNamen)))) ≝ {(TypeName1 ↦ Path1) ,.., (TypeNamen ↦ Pathn)} where:
+- Names.filePath(ProjectName1) ≡ Path1
+- ..
+- Names.filePath(ProjectNamen) ≡ Pathn
+
+//The runs that use the data of a project
+
+Characters: .runsMounting
+
+Signature: Path ∈ LongLivedMap.runsMounting(ProjectsInfo,ProjectName) holds
+
+Notation: Path ∈ LongLivedMap.runsMounting(ProjectsInfo,ProjectName) holds where:
+- (Path ↦ run(full(_ProjectName,Path),_TypeName,_InputFile)) ∈ LongLivedMap holds
+- ProjectsInfo.get(Path) ≡ Project
+- Project.mounts ≡ map(_Entries (_TypeName ↦ msg(ProjectName)) _Entries)
+
+Signature: Path ∈ LongLivedMap.runsMounting(ProjectsInfo,Names,Path') holds
+
+Notation: Path ∈ LongLivedMap.runsMounting(ProjectsInfo,Names,Path') holds where:
+- Path'.taggedText ≡ TaggedText
+- (TaggedText ↦ ProjectName) ∈ Names holds
+- Path ∈ LongLivedMap.runsMounting(ProjectsInfo,ProjectName) holds
+
+//An edit of the metadata does not change the projects that are running.
+
+Characters: .sameProject, .sameProjectsOf, .sameNamesOf, .changedRun, .renamedRun
+
+Signature: ProjectsInfo.sameProject(ProjectsInfo',Path) holds
+
+Notation: ProjectsInfo.sameProject(ProjectsInfo',Path) holds where:
+- ProjectsInfo.get(Path) ≡ Project
+- ProjectsInfo' = list(_Projects Project _Projects)
+
+Signature: ProjectsInfo.sameProjectsOf(ProjectsInfo',Names,LongLivedMessage) holds
+
+Notation: ProjectsInfo.sameProjectsOf(ProjectsInfo',Names,compile(full(ProjectName,Path))) holds where:
+- ProjectsInfo.sameProject(ProjectsInfo',Path) holds
+
+Notation: ProjectsInfo.sameProjectsOf(ProjectsInfo',Names,run(full(ProjectName,Path),TypeName,InputFile)) holds where:
+- ProjectsInfo.sameProject(ProjectsInfo',Path) holds
+- ProjectsInfo.get(Path) ≡ Project
+- Project.mounts ≡ map((TypeName1 ↦ msg(ProjectName1)) .. (TypeNamen ↦ msg(ProjectNamen)))
+- Names.filePath(ProjectName1) ≡ Path1
+- ..
+- Names.filePath(ProjectNamen) ≡ Pathn
+- ProjectsInfo.sameProject(ProjectsInfo',Path1) holds
+- ..
+- ProjectsInfo.sameProject(ProjectsInfo',Pathn) holds
+
+Signature: Names.sameNamesOf(Names',ProjectsInfo,LongLivedMessage) holds
+
+Notation: Names.sameNamesOf(Names',ProjectsInfo,compile(full(ProjectName,Path))) holds where:
+- Names'.filePath(ProjectName) ≡ Path
+
+Notation: Names.sameNamesOf(Names',ProjectsInfo,run(full(ProjectName,Path),TypeName,InputFile)) holds where:
+- Names'.filePath(ProjectName) ≡ Path
+- ProjectsInfo.get(Path) ≡ Project
+- Project.mounts ≡ map((TypeName1 ↦ msg(ProjectName1)) .. (TypeNamen ↦ msg(ProjectNamen)))
+- Names.filePath(ProjectName1) ≡ Path1
+- ..
+- Names.filePath(ProjectNamen) ≡ Pathn
+- Names'.filePath(ProjectName1) ≡ Path1
+- ..
+- Names'.filePath(ProjectNamen) ≡ Pathn
+
+Signature: Path ∈ LongLivedMap.changedRun(ProjectsInfo,ProjectsInfo',Names) holds
+
+Notation: Path ∈ LongLivedMap.changedRun(ProjectsInfo,ProjectsInfo',Names) holds where:
+- (Path ↦ LongLivedMessage) ∈ LongLivedMap holds
+- not(ProjectsInfo.sameProjectsOf(ProjectsInfo',Names,LongLivedMessage) holds)
+
+Signature: Path ∈ LongLivedMap.renamedRun(Names,Names',ProjectsInfo) holds
+
+Notation: Path ∈ LongLivedMap.renamedRun(Names,Names',ProjectsInfo) holds where:
+- (Path ↦ LongLivedMessage) ∈ LongLivedMap holds
+- not(Names.sameNamesOf(Names',ProjectsInfo,LongLivedMessage) holds)

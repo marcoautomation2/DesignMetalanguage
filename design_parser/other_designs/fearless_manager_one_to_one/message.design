@@ -1,0 +1,68 @@
+//fearlessMessage is a program that sends its one argument to the single manager, and prints what the single manager answers.
+
+Modules: fearlessMessage
+
+Characters: $begin, $connect, $print, $printError, $startManager, $send, .reachable, .closed
+
+Todo: fearlessMessage$begin([Str1 .. Strn]) //the program starts, with these arguments
+
+Todo: fearlessMessage$end
+
+Todo: managerFolder.reachable returns Port //the folder has single_manager_at_ Port .lock, and a process holds its lock
+
+Todo: fearlessMessage$startManager //and waits until the single manager is reachable, or one minute has passed
+
+Todo: fearlessMessage$connect(Port,Str) returns done //the text is sent on the new connection
+
+Todo: fearlessMessage$print(Answer) //while the answer arrives
+
+Todo: fearlessMessage$printError(Error)
+
+Todo: fearlessMessage.closed(Port) //the connection is closed
+
+Todo: fearlessMessage$print //the text that arrives, until the connection is closed
+
+Define fearlessMessage$send(Str,Port) returns done:
+A action fearlessMessage$connect(Port,Str) returns done
+B action fearlessMessage$print
+C fact fearlessMessage.closed(Port)
+D action fearlessMessage$end
+
+Define fearlessMessage$send(Str,Port) returns done:
+A fact not(fearlessMessage$connect(Port,Str) returns done)
+B action fearlessMessage$printError(managerNotStarted)
+C action fearlessMessage$end
+
+Story:
+A fact managerFolder.reachable returns Port
+B action fearlessMessage$begin([Str])
+C action fearlessMessage$send(Str,Port) returns done
+
+Story:
+A fact not(managerFolder.reachable returns _Port)
+A fact Str ≠ "Quit"
+B action fearlessMessage$begin([Str])
+C action fearlessMessage$startManager
+D after managerFolder.reachable returns Port
+E action fearlessMessage$send(Str,Port) returns done
+
+Story:
+A fact not(managerFolder.reachable returns _Port)
+A fact Str ≠ "Quit"
+B action fearlessMessage$begin([Str])
+C action fearlessMessage$startManager
+D fact not(managerFolder.reachable returns _Port)
+E action fearlessMessage$printError(managerNotStarted)
+F action fearlessMessage$end
+
+Story:
+A fact not(managerFolder.reachable returns _Port)
+B action fearlessMessage$begin(["Quit"])
+C action fearlessMessage$print(applied)
+D action fearlessMessage$end
+
+Story:
+A fact n ≠ 1
+B action fearlessMessage$begin([Str1 .. Strn])
+C action fearlessMessage$printError(argumentsAreNotOneMessage)
+D action fearlessMessage$end

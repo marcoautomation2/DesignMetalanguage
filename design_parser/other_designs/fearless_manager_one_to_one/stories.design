@@ -1,0 +1,509 @@
+//What fearlessManager does with each message of its queue.
+
+Characters: $receive, $answerFollowers, $answerChanges
+
+Todo: fearlessManager$receive(Message) //a program sends a message
+
+Characters: $receiveOther
+
+Todo: fearlessManager$receiveOther(Str) //a program sends a text that is not a message
+
+Todo: fearlessManager$answerFollowers(Path,Answer) //to each "Follow" of that path
+
+Todo: fearlessManager$answerChanges(Answer) //to each "Changes"
+
+Characters: $answerOther
+
+Todo: fearlessManager$answerOther(Str,Answer)
+
+Story:
+A fact fearlessManager.queue returns [Messages]
+B action fearlessManager$receive(Message)
+C action fearlessManager$queue ← [Messages Message]
+
+Story:
+A action fearlessManager$receiveOther(Str)
+B action fearlessManager$answerOther(Str,refused(argumentsAreNotOneMessage))
+
+Story:
+A fact fearlessManager.queue returns [Message Messages]
+A fact Message.needsDelegation holds
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$delegate(Message) returns Message'
+D action fearlessManager$queue ← [Message' Messages]
+
+Story:
+A fact fearlessManager.queue returns [Message Messages]
+A fact Message.needsDelegation holds
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$delegate(Message) throws Error
+D action fearlessManager$answer(Message,refused(Error))
+
+Story:
+A fact fearlessManager.queue returns [editMetadata(Info) Messages]
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$editMetadata(Info) returns done
+D fact fearlessManager.projectsInfo returns ProjectsInfo'
+D fact @ProjectsInfo.newPaths(ProjectsInfo') ≡ {}
+E action os$removeOuts(@ProjectsInfo'.newPaths(ProjectsInfo))
+F action fearlessManager$answer(editMetadata(Info),applied)
+
+Story:
+A fact fearlessManager.queue returns [editMetadata(Info) Messages]
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$editMetadata(Info) returns done
+D fact fearlessManager.projectsInfo returns ProjectsInfo'
+D fact not(@ProjectsInfo.newPaths(ProjectsInfo') ≡ {})
+E action os$removeOuts(@ProjectsInfo'.newPaths(ProjectsInfo))
+F action fearlessManager$answer(editMetadata(Info),applied)
+G action fearlessManager$startReconcile returns done
+
+Story:
+A fact fearlessManager.queue returns [editMetadata(Info) Messages]
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$editMetadata(Info) throws Error
+D action fearlessManager$answer(editMetadata(Info),refused(Error))
+
+Story:
+A fact fearlessManager.queue returns [metadata Messages]
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$answer(metadata,applied(ProjectsInfo))
+
+Story:
+A fact fearlessManager.queue returns [names Messages]
+A fact fearlessManager.names returns Names
+A fact fearlessManager.longLived returns LongLivedMap
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact Names.byBusy(LongLivedMap,ProjectsInfo) ≡ Info
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$answer(names,applied(Info))
+
+Story:
+A fact fearlessManager.queue returns [packages(full(ProjectName,Path)) Messages]
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$packages(ProjectName,Path) returns Info
+D action fearlessManager$answer(packages(full(ProjectName,Path)),applied(Info))
+
+Story:
+A fact fearlessManager.queue returns [packages(full(ProjectName,Path)) Messages]
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$packages(ProjectName,Path) throws Error
+D action fearlessManager$answer(packages(full(ProjectName,Path)),refused(Error))
+
+Story:
+A fact fearlessManager.queue returns [packageInfo(full(ProjectName,Path),PackageName) Messages]
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$packageInfo(ProjectName,Path,PackageName) returns Content
+D action fearlessManager$answer(packageInfo(full(ProjectName,Path),PackageName),applied(Content))
+
+Story:
+A fact fearlessManager.queue returns [packageInfo(full(ProjectName,Path),PackageName) Messages]
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$packageInfo(ProjectName,Path,PackageName) throws Error
+D action fearlessManager$answer(packageInfo(full(ProjectName,Path),PackageName),refused(Error))
+
+//The end of a run or of a compilation
+
+Characters: without
+
+Signature: Symbol ∈ without(LongLivedMap,Path) holds
+
+Notation: (Path ↦ LongLivedMessage) ∈ without(LongLivedMap,Path') holds where:
+- (Path ↦ LongLivedMessage) ∈ LongLivedMap holds
+- Path ≠ Path'
+
+Story:
+A fact fearlessManager.queue returns [terminate(Path) Messages]
+A fact fearlessManager.longLived returns LongLivedMap
+A fact (Path ↦ _LongLivedMessage) ∈ LongLivedMap holds
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$longLived ← @without(LongLivedMap,Path)
+D action fearlessManager$answer(terminate(Path),applied)
+
+Story:
+A fact fearlessManager.queue returns [terminate(Path) Messages]
+A fact fearlessManager.longLived returns LongLivedMap
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact fearlessManager.names returns Names
+A fact not((Path ↦ _LongLivedMessage) ∈ LongLivedMap holds)
+A fact {Path0 ,.., Pathn} ≡ @LongLivedMap.runsMounting(ProjectsInfo,Names,Path)
+B action fearlessManager$queue ← [terminate(Path0) .. terminate(Pathn) Messages]
+C action fearlessManager$answer(terminate(Path),applied)
+
+Story:
+A fact fearlessManager.queue returns [terminate(Path) Messages]
+A fact fearlessManager.longLived returns LongLivedMap
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact fearlessManager.names returns Names
+A fact not((Path ↦ _LongLivedMessage) ∈ LongLivedMap holds)
+A fact @LongLivedMap.runsMounting(ProjectsInfo,Names,Path) ≡ {}
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$answer(terminate(Path),refused(projectIsNotBusy))
+
+Story:
+A fact fearlessManager.queue returns [deleteCache(full(ProjectName,Path)) Messages]
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$deleteCache(ProjectName,Path) returns done
+D action fearlessManager$answer(deleteCache(full(ProjectName,Path)),applied)
+
+Story:
+A fact fearlessManager.queue returns [deleteCache(full(ProjectName,Path)) Messages]
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$deleteCache(ProjectName,Path) throws Error
+D action fearlessManager$answer(deleteCache(full(ProjectName,Path)),refused(Error))
+
+//The extensions
+
+Characters: asInfo
+
+Signature: asInfo(Opener) ≝ Info
+
+Notation: asInfo((Path,Message)) ≝ map(("icon" ↦ msg(Path)) ("message" ↦ msg(Str))) where:
+- typed(Str) ≡ typed(Message)
+
+Story:
+A fact fearlessManager.queue returns [openers(Path) Messages]
+A fact fearlessManager$openers(Path) returns {Opener1 ,.., Openern}
+A fact asInfo(Opener1) ≡ Info1
+A ..
+A fact asInfo(Openern) ≡ Infon
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$answer(openers(Path),applied(list(Info1 .. Infon)))
+
+Story:
+A fact fearlessManager.queue returns [openers(Path) Messages]
+A fact fearlessManager$openers(Path) throws Error
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$answer(openers(Path),refused(Error))
+
+Characters: shown
+
+Signature: OSExtension ∈ shown(OSExtensions) holds
+
+Notation: OSExtension ∈ shown(OSExtensions) holds where:
+- OSExtension ∈ OSExtensions holds
+
+Notation: OSExtension ∈ shown(OSExtensions) holds where:
+- typed(OSExtension) ≡ [_FearlessExtension]
+
+Story:
+A fact fearlessManager.queue returns [extensions Messages]
+A fact fearlessManager$claimedExtensions returns OSExtensions
+A fact {OSExtension1 ,.., OSExtensionn} ≡ @shown(OSExtensions)
+A fact fearlessManager$iconFile(OSExtension1) returns Path1
+A ..
+A fact fearlessManager$iconFile(OSExtensionn) returns Pathn
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$answer(extensions,applied(map((OSExtension1 ↦ msg(Path1)) .. (OSExtensionn ↦ msg(Pathn)))))
+
+Story:
+A fact fearlessManager.queue returns [extensions Messages]
+A fact fearlessManager$claimedExtensions throws Error
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$answer(extensions,refused(Error))
+
+//The names are read again
+
+Story:
+A fact fearlessManager.queue returns [refreshCache Messages]
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact fearlessManager.names returns Names
+A fact fearlessManager.longLived returns LongLivedMap
+A fact os.currentDesk returns Desk
+A fact Names' ≡ @Desk.projectNames(ProjectsInfo)
+A fact {Path0 ,.., Pathn} ≡ @LongLivedMap.renamedRun(Names,Names',ProjectsInfo)
+B action fearlessManager$queue ← [terminate(Path0) .. terminate(Pathn) refreshCache Messages]
+
+Story:
+A fact fearlessManager.queue returns [refreshCache Messages]
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact fearlessManager.names returns Names
+A fact fearlessManager.longLived returns LongLivedMap
+A fact os.currentDesk returns Desk
+A fact Names' ≡ @Desk.projectNames(ProjectsInfo)
+A fact @LongLivedMap.renamedRun(Names,Names',ProjectsInfo) ≡ {}
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$names ← Names'
+D action fearlessManager$answer(refreshCache,applied)
+
+//The end of fearlessManager
+
+Characters: .childrenEnded
+
+Todo: fearlessManager.childrenEnded //the Stories of every compilation and of every run have ended
+
+Story:
+A fact fearlessManager.queue returns [quit Messages]
+A fact fearlessManager.longLived returns {(Path0 ↦ LongLivedMessage0) ,.., (Pathn ↦ LongLivedMessagen)}
+B action fearlessManager$queue ← [terminate(Path0) .. terminate(Pathn) quit Messages]
+
+Characters: $answerAll
+
+Todo: fearlessManager$answerAll(Queue,Answer)
+
+Story:
+A fact fearlessManager.queue returns [quit Messages]
+A fact fearlessManager.longLived returns {}
+A fact fearlessManager.childrenEnded
+A fact isSingleManager(Port)
+B action managerFolder$rename(single_manager_at_ Port .lock,no_manager.lock)
+C action fearlessManager$stopListening
+D action fearlessManager$answerAll([Messages],refused(managerIsQuitting))
+E action fearlessManager$queue ← []
+F action fearlessManager$answer(quit,applied)
+G action fearlessManager$end
+
+//The compilations and the runs
+
+Story:
+A fact fearlessManager.queue returns [LongLivedMessage Messages]
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$dispatch(LongLivedMessage) returns done
+D action fearlessManager$answer(LongLivedMessage,applied)
+
+Story:
+A fact fearlessManager.queue returns [LongLivedMessage Messages]
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$dispatch(LongLivedMessage) throws Error
+D action fearlessManager$answer(LongLivedMessage,refused(Error))
+
+Characters: child, $begins, $prints, $ends, $killed, .printed, $addOut, $chooseExtensions, $chooseExtension, $createShortcuts, $createShortcut
+
+Todo: child(LongLivedMessage)$begins //the message is added to the running ones
+
+Todo: child(LongLivedMessage)$prints(Str) //one part of its output
+
+Todo: child(LongLivedMessage)$ends //the message is not one of the running ones any more
+
+Todo: child(LongLivedMessage)$killed //a "Terminate" ends the child process
+
+Todo: child(LongLivedMessage).printed returns Str //all the output until now
+
+Todo: os$addOut(Project,Str,Str') returns done //a file of the folder .fearless_out, with its name and its content
+
+Todo: os$addOut(Project,Str,Str') throws Error
+
+Story:
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact ProjectsInfo.get(Path) ≡ Project
+B action child(compile(full(ProjectName,Path)))$prints(Str)
+C action fearlessManager$answerFollowers(Path,compileError(Str))
+D action child(compile(full(ProjectName,Path)))$ends
+E fact child(compile(full(ProjectName,Path))).printed returns Str'
+F action os$addOut(Project,"last_compile_result.txt",Str') returns done
+G action fearlessManager$endMounting(ProjectName) returns done
+H action fearlessManager$answerFollowers(Path,terminated)
+
+Story:
+A fact child(compile(full(ProjectName,Path))).printed returns ""
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact ProjectsInfo.get(Path) ≡ Project
+B action child(compile(full(ProjectName,Path)))$ends
+C action fearlessManager$answerFollowers(Path,terminated)
+D action fearlessManager$chooseExtensions(Project) returns done
+E action fearlessManager$createShortcuts(Project) returns done
+F action fearlessManager$startReconcile returns done
+
+Story:
+A fact child(compile(full(ProjectName,Path))).printed returns ""
+B action child(compile(full(ProjectName,Path)))$killed
+C action fearlessManager$answerFollowers(Path,terminated)
+
+Story:
+A action child(run(full(ProjectName,Path),TypeName,InputFile))$prints(Str)
+B action fearlessManager$answerFollowers(Path,output(Str))
+C action child(run(full(ProjectName,Path),TypeName,InputFile))$ends
+D action fearlessManager$answerFollowers(Path,terminated)
+
+Characters: $runMain
+
+Todo: os$runMain(Project,TypeName,MountedPaths,InputFile)
+
+Story:
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact ProjectsInfo.get(Path) ≡ Project
+A fact fearlessManager.names returns Names
+A fact Names.mountedPaths(Project.mounts) ≡ MountedPaths
+B action child(run(full(ProjectName,Path),TypeName,InputFile))$begins
+C action os$runMain(Project,TypeName,MountedPaths,InputFile)
+
+//After a compilation, the unchosen extensions of the project are chosen, and its shortcuts are made.
+
+Characters: .packages, $chooseFree, $shortcutNames, $shortcutsFolder, .holds, $createFile
+
+Todo: os.packages(Project) returns [PackageName1 .. PackageNamen]
+
+Todo: frontend$chooseFree(Content,OSExtensions) returns Content'
+
+Todo: frontend$chooseFree(Content,OSExtensions) throws noExtensionIsFree
+
+Todo: frontend$shortcutNames(Project) returns [Symbol1 .. Symboln]
+
+Todo: frontend$shortcutNames(Project) throws infoFileIsNotValid
+
+Todo: os$shortcutsFolder(Project) returns Path //the desktop of the person, or the folder that holds the folder of the project
+
+Todo: os.holds(Path,[ValidSegment]) //the folder has something with that name
+
+Todo: os$createFile(Path,[ValidSegment])
+
+Characters: $takenExtensions
+
+Define fearlessManager$takenExtensions returns OSExtensions:
+A fact fearlessManager.projectsInfo returns list(Project1 .. Projectn)
+A fact frontend$claims(Project1) returns Claims1
+A ..
+A fact frontend$claims(Projectn) returns Claimsn
+A fact OSExtensions ≡ @[(Project1 ↦ Claims1) .. (Projectn ↦ Claimsn)].extensions
+
+Define fearlessManager$takenExtensions throws Error:
+A fact fearlessManager.projectsInfo returns list(_Projects Project _Projects)
+A fact frontend$claims(Project) throws Error
+
+Define fearlessManager$chooseExtensions(Project) returns done:
+A fact os.packages(Project) returns [PackageName1 .. PackageNamen]
+B action propagate fearlessManager$chooseExtensions(Project,[PackageName1 .. PackageNamen]) returns done
+
+Define fearlessManager$chooseExtensions(Project,[]) returns done:
+A fact 0 = 0
+
+Define fearlessManager$chooseExtensions(Project,[PackageName PackageName1 .. PackageNamen]) returns done:
+A action propagate fearlessManager$chooseExtension(Project,PackageName) returns done
+B action propagate fearlessManager$chooseExtensions(Project,[PackageName1 .. PackageNamen]) returns done
+
+Characters: $setInfoFile
+
+Todo: os$setInfoFile(Project,PackageName,Content) returns done
+
+Todo: os$setInfoFile(Project,PackageName,Content) throws Error
+
+Define fearlessManager$chooseExtension(Project,PackageName) returns done:
+A action propagate fearlessManager$takenExtensions returns OSExtensions
+B action propagate os$infoFile(Project,PackageName) returns Content
+C action propagate frontend$chooseFree(Content,OSExtensions) returns Content'
+D action propagate os$setInfoFile(Project,PackageName,Content') returns done
+
+Define fearlessManager$createShortcuts(Project) returns done:
+A action propagate frontend$shortcutNames(Project) returns [Symbol1 .. Symboln]
+B action propagate os$shortcutsFolder(Project) returns Path
+C action propagate fearlessManager$createShortcuts(Path,[Symbol1 .. Symboln]) returns done
+
+Define fearlessManager$createShortcuts(Path,[]) returns done:
+A fact 0 = 0
+
+Define fearlessManager$createShortcuts(Path,[Symbol Symbol1 .. Symboln]) returns done:
+A action propagate fearlessManager$createShortcut(Path,Symbol) returns done
+B action propagate fearlessManager$createShortcuts(Path,[Symbol1 .. Symboln]) returns done
+
+Define fearlessManager$createShortcut(Path,[ValidSegment]) returns done:
+A fact os.holds(Path,[ValidSegment])
+
+Define fearlessManager$createShortcut(Path,[ValidSegment]) returns done:
+A fact not(os.holds(Path,[ValidSegment]))
+B action os$createFile(Path,[ValidSegment])
+
+//The followers
+
+Story:
+A fact fearlessManager.queue returns [follow(full(ProjectName,Path)) Messages]
+A fact fearlessManager.followers returns [Messages']
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$checkTarget(full(ProjectName,Path)) returns done
+D action fearlessManager$followers ← [Messages' follow(full(ProjectName,Path))]
+E action fearlessManager$answer(follow(full(ProjectName,Path)),applied)
+
+Story:
+A fact fearlessManager.queue returns [follow(full(ProjectName,Path)) Messages]
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$checkTarget(full(ProjectName,Path)) throws Error
+D action fearlessManager$answer(follow(full(ProjectName,Path)),refused(Error))
+
+Story:
+A action child(run(full(ProjectName,Path),TypeName,InputFile))$begins
+B action fearlessManager$answerFollowers(Path,started(run(full(ProjectName,Path),TypeName,InputFile)))
+
+Story:
+A action child(compile(full(ProjectName,Path)))$begins
+B action fearlessManager$answerFollowers(Path,started(compile(full(ProjectName,Path))))
+
+Story:
+A fact fearlessManager.queue returns [changes Messages]
+A fact fearlessManager.followers returns [Messages']
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$followers ← [Messages' changes]
+D action fearlessManager$answer(changes,applied)
+
+Story:
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact fearlessManager.names returns Names
+A fact not(fearlessManager.told returns (ProjectsInfo,Names))
+B action fearlessManager$told ← (ProjectsInfo,Names)
+C action fearlessManager$answerChanges(changed)
+
+Characters: $closed
+
+Todo: fearlessManager$closed(Message) //the connection of a follower is closed at the other end
+
+Story:
+A fact fearlessManager.followers returns [Messages Message Messages']
+B action fearlessManager$closed(Message)
+C action fearlessManager$followers ← [Messages Messages']
+
+//Each Story below follows from the Stories above, and says what does not happen.
+
+Characters: .runs, .wasAnswered
+
+Todo: child(LongLivedMessage).runs
+
+Todo: fearlessManager.wasAnswered(Message,Answer)
+
+Story:
+A fact fearlessManager.queue returns [refreshCache Messages]
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact fearlessManager.names returns Names
+A fact fearlessManager.longLived returns {(Path ↦ LongLivedMessage),(Path' ↦ LongLivedMessage')}
+A fact os.currentDesk returns Desk
+A fact Names' ≡ @Desk.projectNames(ProjectsInfo)
+A fact not(Names.sameNamesOf(Names',ProjectsInfo,LongLivedMessage) holds)
+A fact Names.sameNamesOf(Names',ProjectsInfo,LongLivedMessage') holds
+B action fearlessManager$queue ← [terminate(Path) refreshCache Messages]
+C after child(LongLivedMessage').runs
+
+Story:
+A fact fearlessManager.longLived returns LongLivedMap
+A fact (Path ↦ LongLivedMessage) ∈ LongLivedMap holds
+A fact fearlessManager.followers returns [Messages follow(full(ProjectName,Path)) Messages']
+B action fearlessManager$closed(follow(full(ProjectName,Path)))
+C action fearlessManager$followers ← [Messages Messages']
+D after child(LongLivedMessage).runs
+
+Story:
+A fact child(LongLivedMessage).printed returns Str
+A fact fearlessManager.queue returns [follow(full(ProjectName,Path)) Messages]
+A fact fearlessManager.followers returns [Messages']
+B action fearlessManager$queue ← [Messages]
+C action fearlessManager$checkTarget(full(ProjectName,Path)) returns done
+D action fearlessManager$followers ← [Messages' follow(full(ProjectName,Path))]
+E action fearlessManager$answer(follow(full(ProjectName,Path)),applied)
+F after not(fearlessManager.wasAnswered(follow(full(ProjectName,Path)),output(Str)))
+
+Story:
+A action child(run(full(ProjectName,Path),TypeName,InputFile))$prints(Str)
+B action fearlessManager$answerFollowers(Path,output(Str))
+C after not(fearlessManager.wasAnswered(run(full(ProjectName,Path),TypeName,InputFile),output(Str)))
+
+Story:
+A action child(compile(full(ProjectName,Path)))$prints(Str)
+B action fearlessManager$answerFollowers(Path,compileError(Str))
+C after not(fearlessManager.wasAnswered(compile(full(ProjectName,Path)),refused(_Error)))
+
+Story:
+A fact fearlessManager.projectsInfo returns ProjectsInfo
+A fact fearlessManager.names returns Names
+A fact fearlessManager.told returns (ProjectsInfo,Names)
+A fact fearlessManager.followers returns [_Messages changes _Messages]
+B action child(LongLivedMessage)$begins
+C after not(fearlessManager.wasAnswered(changes,changed))
