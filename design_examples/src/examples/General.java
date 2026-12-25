@@ -146,7 +146,7 @@ final class General{
     var ours= last(written);
     var searches= new HashMap<Section,Search>();
     plain.origin().forEach((s, o) -> { if (s instanceof Story t && t.block().kind() == Kind.Story && ours.contains(o)){ searches.put(o, new Search(engine, t, (Story)o)); } });
-    for (int r= 1; r <= 5; r += 1){
+    for (int r= 1; r <= 4; r += 1){
       sampler.grow(r);
       searches.values().forEach(s -> s.run(sampler, 20_000));
     }

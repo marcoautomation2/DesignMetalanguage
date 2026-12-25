@@ -105,7 +105,7 @@ public final class Suggest{
     var few= all.stream().filter(t -> !t.good.isEmpty() && (t.broken.isEmpty() ? !hasExamples(t) : t.good.size() < 5 && canRepair(t.law))).toList();
     log("searched, "+few.size()+" laws have few examples");
     sampler.grow(5);
-    few.forEach(t -> t.run(engine, sampler, weights.get(t.law.family()) >= 7 ? 100_000 : 30_000, 15));
+    few.forEach(t -> t.run(engine, sampler, weights.get(t.law.family()) >= 7 ? 40_000 : 15_000, 15));
     share(all);
     log("searched more");
     var guarded= guard(all);
@@ -119,10 +119,10 @@ public final class Suggest{
     var said= Rules.of(plain, true).stream().flatMap(r -> Stream.concat(Stream.of(r), r.back())).toList();
     var first= chosen(smaller, notations, said, 40);
     log(first.size()+" laws are different");
-    for (int seed= 1; seed <= 2; seed += 1){ restart(seed); search(first, 5, 10000, 100); }
+    for (int seed= 1; seed <= 2; seed += 1){ restart(seed); search(first, 4, 8000, 40); }
     share(Stream.concat(first.stream(), all.stream().filter(t -> !t.broken.isEmpty())).distinct().toList());
     log("searched again: "+first.stream().filter(t -> !t.broken.isEmpty()).count()+" broken");
-    var last= chosen(first.stream().filter(this::isGood).toList(), notations, said, isLong ? 60 : laws).stream().filter(t -> score(t) >= least).toList();
+    var last= chosen(first.stream().filter(this::isGood).toList(), notations, said, laws).stream().filter(t -> score(t) >= least).toList();
     var res= new ArrayList<String>();
     res.add("Laws that hold in all the examples, and that no Story says:");
     var always= first.stream().filter(this::isGood).filter(t -> t.law.require() instanceof Atom.Exists && t.law.facts().isEmpty()).toList();
@@ -130,7 +130,7 @@ public final class Suggest{
     if (!always.isEmpty()){ res.add(new Written(d, printer, totals).total(always.stream().map(t -> t.law).toList())+"\n  "+always.stream().mapToInt(t -> t.good.size()).min().getAsInt()+" examples for each line"); }
     var near= Stream.concat(all.stream(), first.stream()).distinct().filter(t -> isNear(t) && !guardOf.containsValue(t)).sorted(Comparator.comparing(t -> -score(t))).toList();
     res.add("Laws that almost hold:");
-    choose(near, List.of(), isLong ? 40 : almost).forEach(t -> res.add(shown(t)));
+    choose(near, List.of(), almost).forEach(t -> res.add(shown(t)));
     res.add("More general Stories:");
     res.addAll(new General(d).all());
     if (isLong){
